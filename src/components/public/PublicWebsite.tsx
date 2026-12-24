@@ -9,6 +9,7 @@ import {
   MapPin,
   Megaphone,
   Menu,
+  Phone,
   Search,
   Trophy,
   Users,
@@ -1974,9 +1975,18 @@ export const PublicWebsite: React.FC<{
             <p className="mt-1 text-[#94A3B8]">
               Public competition website for supporters, team coaches, and district clubs.
             </p>
-            <p className="mt-2 font-semibold text-[#A7F3D0]">
-              ©Sigma softwares
-            </p>
+            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+              <p className="font-semibold text-[#A7F3D0]">
+                ©Sigma softwares
+              </p>
+              <a
+                href="tel:0636644130"
+                className="inline-flex items-center gap-1.5 text-[#CBD5E1] hover:text-white transition-colors"
+              >
+                <Phone className="w-3.5 h-3.5 text-[#A7F3D0]" />
+                <span>063-6644130</span>
+              </a>
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-5">
             <button

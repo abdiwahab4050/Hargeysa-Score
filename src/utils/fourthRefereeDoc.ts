@@ -771,7 +771,7 @@ export async function downloadFourthRefereeDocx(
                 alignment: AlignmentType.CENTER,
                 children: [
                   new TextRun({
-                    text: '©Sigma softwares',
+                    text: '©Sigma softwares · Contact: 063-6644130',
                     size: 16,
                     color: '64748B',
                     font: 'Calibri',
