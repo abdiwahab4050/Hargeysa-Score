@@ -4,7 +4,6 @@ import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   Award,
-  Building2,
   Calendar,
   Download,
   FileText,
@@ -55,7 +54,6 @@ type ManagerTab =
   | 'scorers'
   | 'disciplinary'
   | 'standings'
-  | 'stadiums'
   | 'announcements'
   | 'reports';
 
@@ -68,7 +66,6 @@ const NAV_ITEMS: NavItem<ManagerTab>[] = [
   { id: 'scorers', label: 'Top Scorers', icon: Award },
   { id: 'disciplinary', label: 'Disciplinary Records', icon: ShieldAlert },
   { id: 'standings', label: 'League Standings', icon: Table2 },
-  { id: 'stadiums', label: 'Stadiums', icon: Building2 },
   { id: 'announcements', label: 'Announcements', icon: Megaphone },
   { id: 'reports', label: 'Reports', icon: FileText },
 ];
@@ -1850,35 +1847,6 @@ export const LeagueManagerDashboard: React.FC = () => {
                     </tbody>
                   </table>
                 </div>
-              </div>
-            </div>
-          )}
-
-          {/* STADIUMS (READ ONLY) */}
-          {tab === 'stadiums' && (
-            <div className="space-y-4">
-              <p className="bg-[#EFF6FF] border border-[#BFDBFE] rounded-lg p-4 text-xs text-[#1E3A8A]">
-                Stadiums are managed by the System Admin. Use this list to plan your matches.
-              </p>
-              {stadiums.length === 0 && (
-                <EmptyState title="No stadiums yet" description="The System Admin has not registered a stadium." />
-              )}
-              <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
-                {stadiums.map((s) => (
-                  <div key={s.id} className="bg-white border border-[#DCE3EB] rounded-lg p-5 space-y-2 text-xs">
-                    <div className="flex items-center justify-between gap-2">
-                      <h2 className="text-sm font-display font-bold text-[#0B192C]">{s.name}</h2>
-                      <StatusBadge status={s.status} compact />
-                    </div>
-                    <p className="text-[#475569]">{[getDistrict(s.districtId)?.name, s.location].filter(Boolean).join(' · ')}</p>
-                    <p className="text-[#475569]">
-                      {s.capacity.toLocaleString('en-US')} seats · {s.surface} · {s.floodlights ? 'Floodlights' : 'No floodlights'}
-                    </p>
-                    <p className="font-medium text-[#0F5132]">
-                      {compFixtures.filter((f) => f.stadiumId === s.id && isAhead(f)).length} of your matches still to be played here
-                    </p>
-                  </div>
-                ))}
               </div>
             </div>
           )}
