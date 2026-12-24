@@ -1,4 +1,9 @@
-import React, { useMemo, useState } from 'react';
+'use client';
+
+import React, { useEffect, useMemo, useState } from 'react';
+import Image from 'next/image';
+import Link from 'next/link';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   ArrowRight,
   Award,
@@ -15,25 +20,13 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { useRclms } from '../../context/RclmsContext';
-import {
-  calculateStandings,
-  DIVISIONS,
-  formatSquadEntry,
-  getMatchDayMeta,
-  getTopScorers,
-  groupFixturesByDay,
-  HARGEISASCORE_IMAGES,
-} from '../../data/rclmsData';
-import { Announcement, Division, Fixture, Team } from '../../types/rclms';
-import {
-  BarChartSvg,
-  EmptyState,
-  FootballIcon,
-  Modal,
-  StatusBadge,
-  TeamCrest,
-} from '../shared/RclmsPrimitives';
+import { getMatchDayMeta, groupFixturesByDay } from '@/domain/dates';
+import { formatScore, isAhead } from '@/domain/matches';
+import { formatSquadEntry } from '@/domain/squad';
+import { calculateStandings, DIVISIONS, getTopScorers, groupNames } from '@/domain/standings';
+import type { Announcement, Division, Fixture, PublicSnapshot, Team } from '@/types/league';
+import { BarChart } from '@/components/shared/BarChart';
+import { EmptyState, FootballIcon, Modal, StatusBadge, TeamCrest } from '@/components/shared/ui';
 
 type PublicPage =
   | 'home'
@@ -54,23 +47,54 @@ const PUBLIC_NAV: { id: PublicPage; label: string }[] = [
   { id: 'announcements', label: 'Announcements' },
 ];
 
-export const PublicWebsite: React.FC<{
-  onOpenLogin: () => void;
-}> = ({ onOpenLogin }) => {
-  const {
-    competitions,
-    districts,
-    stadiums,
-    teams,
-    fixtures,
-    disciplinary,
-    announcements,
-  } = useRclms();
+const REFRESH_MS = 60_000;
 
-  const [page, setPage] = useState<PublicPage>('home');
-  const [hasSelectedLeague, setHasSelectedLeague] = useState(false);
-  const [selectedCompetitionId, setSelectedCompetitionId] = useState<string>('comp-1');
-  const [selectedDivision, setSelectedDivision] = useState<'all' | Division>('all');
+export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
+  const { competitions, districts, stadiums, teams, fixtures, disciplinary, announcements } = data;
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+
+  // The address holds the page, league and division, so links and the Back button work.
+  const page = PUBLIC_NAV.find((item) => `/${item.id}` === pathname)?.id ?? 'home';
+  const league = competitions.find((c) => c.id === params.get('league'));
+  const hasSelectedLeague = Boolean(league) || page !== 'home';
+  // Without a choice, show the running league with the most matches.
+  const busiest = useMemo(() => {
+    const matches = (id: string) => fixtures.filter((f) => f.competitionId === id).length;
+    return competitions.filter((c) => c.status === 'Active').sort((a, b) => matches(b.id) - matches(a.id))[0];
+  }, [competitions, fixtures]);
+  const activeComp = league ?? busiest ?? competitions[0];
+  const selectedCompetitionId = activeComp?.id ?? '';
+  const selectedDivision = DIVISIONS.find((d) => d === params.get('division')) ?? 'all';
+
+  const address = (next: { page?: PublicPage; league?: string | null; division?: 'all' | Division }) => {
+    const query = new URLSearchParams();
+    const leagueId = next.league === undefined ? selectedCompetitionId : next.league;
+    const division = next.division ?? selectedDivision;
+    const target = next.page ?? page;
+    if (leagueId) query.set('league', leagueId);
+    if (division !== 'all') query.set('division', division);
+    const search = query.toString();
+    return `${target === 'home' ? '/' : `/${target}`}${search ? `?${search}` : ''}`;
+  };
+  // Every page is already loaded, so moving between them needs no request.
+  const goTo = (next: Parameters<typeof address>[0], scroll = true) => {
+    window.history.pushState(null, '', address(next));
+    if (scroll) window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  const setSelectedDivision = (division: 'all' | Division) =>
+    goTo({ division, ...(hasSelectedLeague ? {} : { league: null }) }, false);
+
+  // Picks up new results and notices while the page stays open.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') router.refresh();
+    }, REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, [router]);
+
+  const [selectedGroup, setSelectedGroup] = useState('all');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Filters
@@ -89,9 +113,6 @@ export const PublicWebsite: React.FC<{
   const [selectedMatch, setSelectedMatch] = useState<Fixture | null>(null);
   const [selectedAnnouncement, setSelectedAnnouncement] =
     useState<Announcement | null>(null);
-
-  const activeComp =
-    competitions.find((c) => c.id === selectedCompetitionId) || competitions[0];
 
   const approvedTeams = useMemo(
     () =>
@@ -129,6 +150,8 @@ export const PublicWebsite: React.FC<{
     [compFixtures]
   );
 
+  const nextFixtures = upcomingFixtures.filter(isAhead);
+
   const playedFixtures = useMemo(
     () =>
       compFixtures
@@ -137,9 +160,11 @@ export const PublicWebsite: React.FC<{
     [compFixtures]
   );
 
+  const groups = groupNames(approvedTeams);
+  const group = page === 'standings' && groups.includes(selectedGroup) ? selectedGroup : 'all';
   const standings = useMemo(
-    () => calculateStandings(selectedCompetitionId, teams, fixtures, selectedDivision),
-    [selectedCompetitionId, teams, fixtures, selectedDivision]
+    () => calculateStandings(activeComp, teams, fixtures, selectedDivision, group),
+    [activeComp, teams, fixtures, selectedDivision, group]
   );
 
   const topScorers = useMemo(
@@ -177,16 +202,11 @@ export const PublicWebsite: React.FC<{
   const getStadium = (id: string) => stadiums.find((s) => s.id === id);
 
   const navigate = (next: PublicPage) => {
-    setHasSelectedLeague(true);
-    setPage(next);
     setMobileMenuOpen(false);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    goTo({ page: next });
   };
 
   const selectLeague = (compId: string) => {
-    setSelectedCompetitionId(compId);
-    setHasSelectedLeague(true);
-    setPage('home');
     setAnnouncementCategory('all');
     setFixtureRoundFilter('all');
     setFixtureTeamFilter('all');
@@ -194,8 +214,14 @@ export const PublicWebsite: React.FC<{
     setFixtureDateFilter('');
     setTeamSearch('');
     setTeamDistrictFilter('all');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    goTo({ league: compId });
   };
+
+  if (!activeComp) {
+    return (
+      <PublicNotice title="No competitions yet" text="Competitions will appear here as soon as the league opens them." />
+    );
+  }
 
   const renderMatchCard = (match: Fixture) => {
     const home = getTeam(match.homeTeamId);
@@ -223,34 +249,28 @@ export const PublicWebsite: React.FC<{
           <div className="flex items-center gap-2.5 min-w-0">
             {home && (
               <TeamCrest
-                name={home.name}
-                shortCode={home.shortCode}
-                primary={home.logoPrimary}
-                secondary={home.logoSecondary}
+                team={home}
                 size="sm"
               />
             )}
-            <span className="text-sm font-display font-semibold text-[#0B192C] truncate">
+            <span className="text-sm font-display font-semibold text-[#0B192C]">
               {home?.name || 'Home Club'}
             </span>
           </div>
 
           <div className="px-2.5 py-1 rounded bg-[#F6F8FA] border border-[#DCE3EB] font-mono-num text-sm font-bold text-[#0B192C] whitespace-nowrap">
             {isPlayed
-              ? `${match.homeScore ?? 0} - ${match.awayScore ?? 0}`
+              ? formatScore(match)
               : 'vs'}
           </div>
 
           <div className="flex items-center justify-end gap-2.5 min-w-0">
-            <span className="text-sm font-display font-semibold text-[#0B192C] truncate text-right">
+            <span className="text-sm font-display font-semibold text-[#0B192C] text-right">
               {away?.name || 'Away Club'}
             </span>
             {away && (
               <TeamCrest
-                name={away.name}
-                shortCode={away.shortCode}
-                primary={away.logoPrimary}
-                secondary={away.logoSecondary}
+                team={away}
                 size="sm"
               />
             )}
@@ -294,7 +314,7 @@ export const PublicWebsite: React.FC<{
                         : 'bg-[#DC2626] border-[#991B1B]'
                     }`}
                   />
-                  <span className="text-[#64748B]">
+                  <span className="text-[#5B6B80]">
                     ({getTeam(c.teamId)?.shortCode} {c.minute}&apos;)
                   </span>
                 </span>
@@ -307,13 +327,13 @@ export const PublicWebsite: React.FC<{
           <div className="mt-2 pt-2 border-t border-[#EDF2F7] flex items-center gap-1.5 text-[11px] text-[#92400E]">
             <Award className="w-3.5 h-3.5 text-[#D97706] shrink-0" />
             <span className="font-semibold">MOTM:</span>
-            <span className="font-medium text-[#0B192C] truncate">
+            <span className="font-medium text-[#0B192C]">
               {match.manOfTheMatch.playerName}
               {match.manOfTheMatch.jerseyNumber
                 ? ` #${match.manOfTheMatch.jerseyNumber}`
                 : ''}
             </span>
-            <span className="text-[#64748B] shrink-0">
+            <span className="text-[#5B6B80] shrink-0">
               ({getTeam(match.manOfTheMatch.teamId)?.shortCode})
             </span>
           </div>
@@ -373,14 +393,12 @@ export const PublicWebsite: React.FC<{
 
           {/* Zone 3: Single subtle Login link + mobile menu trigger */}
           <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={onOpenLogin}
+            <Link href="/login" prefetch={false}
               className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-lg border border-[#2C4C78] text-[#E2E8F0] hover:text-white hover:border-[#476B9E] hover:bg-[#132844] text-xs font-medium transition-colors whitespace-nowrap shrink-0"
             >
               <LogIn className="w-3.5 h-3.5" />
               Login
-            </button>
+            </Link>
 
             <button
               type="button"
@@ -411,17 +429,12 @@ export const PublicWebsite: React.FC<{
               </button>
             ))}
             <div className="pt-2 mt-2 border-t border-[#1D395E]">
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  onOpenLogin();
-                }}
+              <Link href="/login" prefetch={false}
                 className="w-full text-left px-3.5 min-h-[44px] rounded-lg text-sm font-medium text-[#E2E8F0] hover:bg-[#132844] hover:text-white flex items-center gap-2"
               >
                 <LogIn className="w-4 h-4 text-[#A7F3D0]" />
                 Login
-              </button>
+              </Link>
             </div>
           </div>
         )}
@@ -478,10 +491,7 @@ export const PublicWebsite: React.FC<{
             {hasSelectedLeague && (
               <button
                 type="button"
-                onClick={() => {
-                  setHasSelectedLeague(false);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
+                onClick={() => goTo({ page: 'home', league: null })}
                 className="text-xs font-medium text-[#0F5132] hover:underline whitespace-nowrap ml-1"
               >
                 All Leagues
@@ -564,11 +574,11 @@ export const PublicWebsite: React.FC<{
 
                     <div className="pt-4 border-t border-[#EDF2F7] flex flex-wrap items-center justify-between gap-3">
                       <div className="flex items-center gap-4 text-xs text-[#475569] font-mono-num">
-                        <span>{compClubCount} Clubs</span>
+                        <span>{compClubCount} {compClubCount === 1 ? 'Club' : 'Clubs'}</span>
                         <span>·</span>
-                        <span>{compMatchCount} Matches</span>
+                        <span>{compMatchCount} {compMatchCount === 1 ? 'Match' : 'Matches'}</span>
                         <span>·</span>
-                        <span>{compAnnCount} Notices</span>
+                        <span>{compAnnCount} {compAnnCount === 1 ? 'Notice' : 'Notices'}</span>
                       </div>
                       <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F5132]">
                         Observe League
@@ -615,11 +625,13 @@ export const PublicWebsite: React.FC<{
 
                 <div className="lg:col-span-5">
                   <div className="relative h-56 sm:h-72 lg:h-full min-h-[220px] rounded-xl overflow-hidden border border-[#1D395E] bg-[#0B192C]">
-                    <img
-                      src={HARGEISASCORE_IMAGES.hero}
-                      alt="HargeisaScore evening matchday under stadium floodlights"
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover"
+                    <Image
+                      src="/images/hero-matchday.jpg"
+                      alt="Evening match under stadium floodlights"
+                      fill
+                      priority
+                      sizes="(min-width: 1024px) 40vw, 100vw"
+                      className="object-cover"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-[#07111E]/90 via-[#07111E]/30 to-transparent" />
                     <div className="absolute bottom-4 left-4 right-4 flex items-end justify-between gap-3">
@@ -712,16 +724,16 @@ export const PublicWebsite: React.FC<{
                       Full schedule
                     </button>
                   </div>
-                  {upcomingFixtures.length > 0 ? (
+                  {nextFixtures.length > 0 ? (
                     <div className="space-y-4">
-                      {groupFixturesByDay(upcomingFixtures.slice(0, 6), 'asc').map((group) => (
+                      {groupFixturesByDay(nextFixtures.slice(0, 6), 'asc').map((group) => (
                         <div key={group.meta.dateStr} className="space-y-2.5">
                           <div className="flex items-center justify-between border-b border-[#DCE3EB] pb-1.5">
                             <span className="text-xs font-display font-bold text-[#0F5132]">
                               {group.meta.title}
                             </span>
                             {group.meta.subtitle && (
-                              <span className="text-[11px] font-mono-num text-[#64748B]">
+                              <span className="text-[11px] font-mono-num text-[#5B6B80]">
                                 {group.meta.subtitle}
                               </span>
                             )}
@@ -762,7 +774,7 @@ export const PublicWebsite: React.FC<{
                               {group.meta.title}
                             </span>
                             {group.meta.subtitle && (
-                              <span className="text-[11px] font-mono-num text-[#64748B]">
+                              <span className="text-[11px] font-mono-num text-[#5B6B80]">
                                 {group.meta.subtitle}
                               </span>
                             )}
@@ -808,21 +820,18 @@ export const PublicWebsite: React.FC<{
                         className="w-full text-left bg-white border border-[#DCE3EB] rounded-lg p-3.5 flex items-center justify-between gap-3 hover:border-[#0F5132]"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <span className="font-mono-num text-xs font-bold text-[#64748B] w-5">
+                          <span className="font-mono-num text-xs font-bold text-[#5B6B80] w-5">
                             {row.position}
                           </span>
                           <TeamCrest
-                            name={row.team.name}
-                            shortCode={row.team.shortCode}
-                            primary={row.team.logoPrimary}
-                            secondary={row.team.logoSecondary}
+                            team={row.team}
                             size="xs"
                           />
                           <div className="min-w-0">
                             <p className="text-sm font-semibold text-[#0B192C] truncate">
                               {row.team.name}
                             </p>
-                            <p className="text-xs text-[#64748B] font-mono-num">
+                            <p className="text-xs text-[#5B6B80] font-mono-num">
                               P {row.played} · W {row.won} · D {row.drawn} · L {row.lost} · GD{' '}
                               {row.gd > 0 ? `+${row.gd}` : row.gd}
                             </p>
@@ -832,7 +841,7 @@ export const PublicWebsite: React.FC<{
                           <span className="font-mono-num text-base font-bold text-[#0F5132]">
                             {row.points}
                           </span>
-                          <p className="text-[10px] text-[#64748B] uppercase">Pts</p>
+                          <p className="text-[10px] text-[#5B6B80] uppercase">Pts</p>
                         </div>
                       </button>
                     ))}
@@ -840,7 +849,7 @@ export const PublicWebsite: React.FC<{
 
                   {/* Tablet & Desktop Standings Table (>= sm) */}
                   <div className="hidden sm:block bg-white border border-[#DCE3EB] rounded-lg overflow-hidden">
-                    <div className="overflow-x-auto">
+                    <div className="overflow-x-auto" role="region" aria-label="Table" tabIndex={0}>
                       <table className="w-full text-sm">
                         <thead className="bg-[#F8FAFC] border-b border-[#DCE3EB] text-xs text-[#475569]">
                           <tr>
@@ -867,10 +876,7 @@ export const PublicWebsite: React.FC<{
                               <td className="py-2.5 px-3">
                                 <div className="flex items-center gap-2.5 min-w-0">
                                   <TeamCrest
-                                    name={row.team.name}
-                                    shortCode={row.team.shortCode}
-                                    primary={row.team.logoPrimary}
-                                    secondary={row.team.logoSecondary}
+                                    team={row.team}
                                     size="xs"
                                   />
                                   <span className="font-medium text-[#0B192C] truncate">
@@ -925,14 +931,11 @@ export const PublicWebsite: React.FC<{
                           className="px-4 py-3 flex items-center justify-between gap-3"
                         >
                           <div className="flex items-center gap-3 min-w-0">
-                            <span className="font-mono-num text-xs font-bold text-[#64748B] w-4">
+                            <span className="font-mono-num text-xs font-bold text-[#5B6B80] w-4">
                               {idx + 1}.
                             </span>
                             <TeamCrest
-                              name={scorer.teamName}
-                              shortCode={scorer.shortCode}
-                              primary={scorer.logoPrimary}
-                              secondary={scorer.logoSecondary}
+                              team={scorer.team}
                               size="xs"
                             />
                             <div className="min-w-0">
@@ -1020,10 +1023,7 @@ export const PublicWebsite: React.FC<{
                         className="text-left bg-white border border-[#DCE3EB] rounded-lg p-4 hover:border-[#0F5132] transition-colors flex items-center gap-4"
                       >
                         <TeamCrest
-                          name={team.name}
-                          shortCode={team.shortCode}
-                          primary={team.logoPrimary}
-                          secondary={team.logoSecondary}
+                          team={team}
                           size="md"
                         />
                         <div className="min-w-0 flex-1">
@@ -1033,7 +1033,7 @@ export const PublicWebsite: React.FC<{
                           <p className="text-xs text-[#475569] mt-0.5 truncate">
                             {district?.name} · {team.totalPlayers} registered players
                           </p>
-                          <p className="text-xs text-[#64748B] mt-0.5 truncate">
+                          <p className="text-xs text-[#5B6B80] mt-0.5 truncate">
                             Coach: {team.headCoachName}
                           </p>
                         </div>
@@ -1060,8 +1060,9 @@ export const PublicWebsite: React.FC<{
               </div>
               <div className="w-full sm:w-auto flex flex-wrap items-center gap-3">
                 <div className="relative flex-1 sm:flex-initial">
-                  <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Search className="w-4 h-4 text-[#5B6B80] absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
+                    aria-label="Search teams and coaches"
                     type="text"
                     value={teamSearch}
                     onChange={(e) => setTeamSearch(e.target.value)}
@@ -1070,6 +1071,7 @@ export const PublicWebsite: React.FC<{
                   />
                 </div>
                 <select
+                  aria-label="Division"
                   value={selectedDivision}
                   onChange={(e) => setSelectedDivision(e.target.value as 'all' | Division)}
                   className="px-3 py-2 min-h-[44px] sm:min-h-0 text-xs bg-white border border-[#DCE3EB] rounded-lg focus:outline-none focus:border-[#0F5132]"
@@ -1082,6 +1084,7 @@ export const PublicWebsite: React.FC<{
                   ))}
                 </select>
                 <select
+                  aria-label="District"
                   value={teamDistrictFilter}
                   onChange={(e) => setTeamDistrictFilter(e.target.value)}
                   className="px-3 py-2 min-h-[44px] sm:min-h-0 text-xs bg-white border border-[#DCE3EB] rounded-lg focus:outline-none focus:border-[#0F5132]"
@@ -1136,10 +1139,7 @@ export const PublicWebsite: React.FC<{
                       >
                         <div className="flex items-center gap-3.5">
                           <TeamCrest
-                            name={team.name}
-                            shortCode={team.shortCode}
-                            primary={team.logoPrimary}
-                            secondary={team.logoSecondary}
+                            team={team}
                             size="md"
                           />
                           <div className="min-w-0">
@@ -1159,13 +1159,13 @@ export const PublicWebsite: React.FC<{
 
                         <div className="pt-3 border-t border-[#EDF2F7] grid grid-cols-2 gap-3 text-xs">
                           <div>
-                            <p className="text-[#64748B]">Head Coach</p>
+                            <p className="text-[#5B6B80]">Head Coach</p>
                             <p className="font-medium text-[#0B192C] mt-0.5 truncate">
                               {team.headCoachName}
                             </p>
                           </div>
                           <div>
-                            <p className="text-[#64748B]">Total Players</p>
+                            <p className="text-[#5B6B80]">Total Players</p>
                             <p className="font-mono-num font-bold text-[#0F5132] mt-0.5">
                               {team.totalPlayers} Players
                             </p>
@@ -1194,6 +1194,7 @@ export const PublicWebsite: React.FC<{
 
             <div className="bg-white border border-[#DCE3EB] rounded-lg p-4 grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-3">
               <select
+                aria-label="Round"
                 value={fixtureRoundFilter}
                 onChange={(e) => setFixtureRoundFilter(e.target.value)}
                 className="px-3 py-2 min-h-[44px] sm:min-h-0 text-xs bg-[#F6F8FA] border border-[#DCE3EB] rounded-lg"
@@ -1207,6 +1208,7 @@ export const PublicWebsite: React.FC<{
               </select>
 
               <select
+                aria-label="Team"
                 value={fixtureTeamFilter}
                 onChange={(e) => setFixtureTeamFilter(e.target.value)}
                 className="px-3 py-2 min-h-[44px] sm:min-h-0 text-xs bg-[#F6F8FA] border border-[#DCE3EB] rounded-lg"
@@ -1220,6 +1222,7 @@ export const PublicWebsite: React.FC<{
               </select>
 
               <select
+                aria-label="Stadium district"
                 value={fixtureDistrictFilter}
                 onChange={(e) => setFixtureDistrictFilter(e.target.value)}
                 className="px-3 py-2 min-h-[44px] sm:min-h-0 text-xs bg-[#F6F8FA] border border-[#DCE3EB] rounded-lg"
@@ -1233,6 +1236,7 @@ export const PublicWebsite: React.FC<{
               </select>
 
               <input
+                aria-label="Match date"
                 type="date"
                 value={fixtureDateFilter}
                 onChange={(e) => setFixtureDateFilter(e.target.value)}
@@ -1295,7 +1299,7 @@ export const PublicWebsite: React.FC<{
                             {group.meta.title}
                           </h2>
                           {group.meta.subtitle && (
-                            <span className="text-xs font-mono-num text-[#64748B]">
+                            <span className="text-xs font-mono-num text-[#5B6B80]">
                               · {group.meta.subtitle}
                             </span>
                           )}
@@ -1343,7 +1347,7 @@ export const PublicWebsite: React.FC<{
                           {group.meta.title}
                         </h2>
                         {group.meta.subtitle && (
-                          <span className="text-xs font-mono-num text-[#64748B]">
+                          <span className="text-xs font-mono-num text-[#5B6B80]">
                             · {group.meta.subtitle}
                           </span>
                         )}
@@ -1375,32 +1379,26 @@ export const PublicWebsite: React.FC<{
                               <div className="flex items-center gap-2.5 min-w-0">
                                 {home && (
                                   <TeamCrest
-                                    name={home.name}
-                                    shortCode={home.shortCode}
-                                    primary={home.logoPrimary}
-                                    secondary={home.logoSecondary}
+                                    team={home}
                                     size="sm"
                                   />
                                 )}
-                                <span className="font-display font-bold text-sm text-[#0B192C] truncate">
+                                <span className="font-display font-bold text-sm text-[#0B192C]">
                                   {home?.name}
                                 </span>
                               </div>
 
                               <div className="px-3 py-1.5 rounded bg-[#0B192C] text-white font-mono-num font-bold text-base">
-                                {match.homeScore} - {match.awayScore}
+                                {formatScore(match)}
                               </div>
 
                               <div className="flex items-center justify-end gap-2.5 min-w-0">
-                                <span className="font-display font-bold text-sm text-[#0B192C] truncate text-right">
+                                <span className="font-display font-bold text-sm text-[#0B192C] text-right">
                                   {away?.name}
                                 </span>
                                 {away && (
                                   <TeamCrest
-                                    name={away.name}
-                                    shortCode={away.shortCode}
-                                    primary={away.logoPrimary}
-                                    secondary={away.logoSecondary}
+                                    team={away}
                                     size="sm"
                                   />
                                 )}
@@ -1437,7 +1435,7 @@ export const PublicWebsite: React.FC<{
                                       <p key={g.id} className="flex items-center gap-1.5 text-[#0F5132] font-medium">
                                         <span>{g.playerName}</span>
                                         <FootballIcon className="w-3.5 h-3.5" />
-                                        <span className="font-mono-num text-[11px] text-[#64748B]">
+                                        <span className="font-mono-num text-[11px] text-[#5B6B80]">
                                           {g.minute}&apos;
                                         </span>
                                       </p>
@@ -1456,7 +1454,7 @@ export const PublicWebsite: React.FC<{
                                           }`}
                                           title={`${c.cardType} Card`}
                                         />
-                                        <span className="font-mono-num text-[11px] text-[#64748B]">
+                                        <span className="font-mono-num text-[11px] text-[#5B6B80]">
                                           {c.minute}&apos;
                                         </span>
                                       </p>
@@ -1467,7 +1465,7 @@ export const PublicWebsite: React.FC<{
                                       <p key={g.id} className="flex items-center justify-end gap-1.5 text-[#0F5132] font-medium">
                                         <span>{g.playerName}</span>
                                         <FootballIcon className="w-3.5 h-3.5" />
-                                        <span className="font-mono-num text-[11px] text-[#64748B]">
+                                        <span className="font-mono-num text-[11px] text-[#5B6B80]">
                                           {g.minute}&apos;
                                         </span>
                                       </p>
@@ -1489,7 +1487,7 @@ export const PublicWebsite: React.FC<{
                                           }`}
                                           title={`${c.cardType} Card`}
                                         />
-                                        <span className="font-mono-num text-[11px] text-[#64748B]">
+                                        <span className="font-mono-num text-[11px] text-[#5B6B80]">
                                           {c.minute}&apos;
                                         </span>
                                       </p>
@@ -1518,7 +1516,7 @@ export const PublicWebsite: React.FC<{
                               </div>
                             )}
 
-                            <div className="flex items-center justify-between text-xs text-[#64748B]">
+                            <div className="flex items-center justify-between text-xs text-[#5B6B80]">
                               <span>
                                 {match.referee ? `Referee: ${match.referee}` : 'Official Match Report'}
                               </span>
@@ -1572,9 +1570,29 @@ export const PublicWebsite: React.FC<{
               </div>
             </div>
 
+            {groups.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Group">
+                {['all', ...groups].map((name) => (
+                  <button
+                    key={name}
+                    type="button"
+                    aria-pressed={group === name}
+                    onClick={() => setSelectedGroup(name)}
+                    className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
+                      group === name
+                        ? 'bg-[#0B192C] text-white'
+                        : 'bg-white text-[#334155] border border-[#DCE3EB] hover:border-[#0B192C]'
+                    }`}
+                  >
+                    {name === 'all' ? 'All Groups' : name}
+                  </button>
+                ))}
+              </div>
+            )}
+
             {standings.length === 0 ? (
               <EmptyState
-                title={`No clubs in ${selectedDivision} yet`}
+                title={selectedDivision === 'all' ? 'No approved clubs yet' : `No clubs in ${selectedDivision} yet`}
                 description="Switch to All Divisions or another division to view league standings."
                 actionLabel="View All Divisions"
                 onAction={() => setSelectedDivision('all')}
@@ -1597,17 +1615,14 @@ export const PublicWebsite: React.FC<{
                         #{row.position}
                       </span>
                       <TeamCrest
-                        name={row.team.name}
-                        shortCode={row.team.shortCode}
-                        primary={row.team.logoPrimary}
-                        secondary={row.team.logoSecondary}
+                        team={row.team}
                         size="sm"
                       />
                       <div className="min-w-0">
                         <p className="font-display font-bold text-sm text-[#0B192C] truncate">
                           {row.team.name}
                         </p>
-                        <p className="text-xs text-[#64748B]">
+                        <p className="text-xs text-[#5B6B80]">
                           {getDistrict(row.team.districtId)?.name}
                         </p>
                       </div>
@@ -1616,28 +1631,28 @@ export const PublicWebsite: React.FC<{
                       <p className="font-mono-num text-lg font-bold text-[#0F5132]">
                         {row.points}
                       </p>
-                      <p className="text-[10px] text-[#64748B] uppercase">Pts</p>
+                      <p className="text-[10px] text-[#5B6B80] uppercase">Pts</p>
                     </div>
                   </div>
                   <div className="grid grid-cols-4 gap-2 pt-2.5 border-t border-[#EDF2F7] text-xs font-mono-num text-center">
                     <div>
-                      <p className="text-[#64748B]">P</p>
+                      <p className="text-[#5B6B80]">P</p>
                       <p className="font-semibold text-[#0B192C]">{row.played}</p>
                     </div>
                     <div>
-                      <p className="text-[#64748B]">W-D-L</p>
+                      <p className="text-[#5B6B80]">W-D-L</p>
                       <p className="font-semibold text-[#0B192C]">
                         {row.won}-{row.drawn}-{row.lost}
                       </p>
                     </div>
                     <div>
-                      <p className="text-[#64748B]">GF:GA</p>
+                      <p className="text-[#5B6B80]">GF:GA</p>
                       <p className="font-semibold text-[#0B192C]">
                         {row.gf}:{row.ga}
                       </p>
                     </div>
                     <div>
-                      <p className="text-[#64748B]">GD</p>
+                      <p className="text-[#5B6B80]">GD</p>
                       <p className="font-semibold text-[#0B192C]">
                         {row.gd > 0 ? `+${row.gd}` : row.gd}
                       </p>
@@ -1649,7 +1664,7 @@ export const PublicWebsite: React.FC<{
 
             {/* Tablet & Desktop Standings Table (>= md) */}
             <div className="hidden md:block bg-white border border-[#DCE3EB] rounded-lg overflow-hidden">
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto" role="region" aria-label="Table" tabIndex={0}>
                 <table className="w-full text-sm">
                   <thead className="bg-[#0B192C] text-white text-xs">
                     <tr>
@@ -1679,22 +1694,28 @@ export const PublicWebsite: React.FC<{
                         <td className="py-3 px-4">
                           <div className="flex items-center gap-3">
                             <TeamCrest
-                              name={row.team.name}
-                              shortCode={row.team.shortCode}
-                              primary={row.team.logoPrimary}
-                              secondary={row.team.logoSecondary}
+                              team={row.team}
                               size="xs"
                             />
                             <div>
                               <div className="flex items-center gap-2">
-                                <p className="font-semibold text-[#0B192C]">{row.team.name}</p>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setSelectedTeam(row.team);
+                                  }}
+                                  className="font-semibold text-[#0B192C] text-left hover:underline"
+                                >
+                                  {row.team.name}
+                                </button>
                                 {selectedDivision === 'all' && (
                                   <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#E8F5EE] text-[#0F5132] border border-[#B7DFC8] whitespace-nowrap">
                                     {row.team.division}
                                   </span>
                                 )}
                               </div>
-                              <p className="text-xs text-[#64748B]">
+                              <p className="text-xs text-[#5B6B80]">
                                 {getDistrict(row.team.districtId)?.name}
                               </p>
                             </div>
@@ -1758,6 +1779,9 @@ export const PublicWebsite: React.FC<{
                 <h2 className="text-base font-display font-bold text-[#0B192C]">
                   Top Goal Scorers
                 </h2>
+                {topScorers.length === 0 && (
+                  <p className="text-xs text-[#475569]">Goal scorers appear after the first confirmed result.</p>
+                )}
                 <div className="divide-y divide-[#EDF2F7]">
                   {topScorers.map((s, idx) => (
                     <div
@@ -1765,14 +1789,11 @@ export const PublicWebsite: React.FC<{
                       className="py-2.5 flex items-center justify-between gap-3"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <span className="font-mono-num text-xs font-bold text-[#64748B] w-5">
+                        <span className="font-mono-num text-xs font-bold text-[#5B6B80] w-5">
                           {idx + 1}.
                         </span>
                         <TeamCrest
-                          name={s.teamName}
-                          shortCode={s.shortCode}
-                          primary={s.logoPrimary}
-                          secondary={s.logoSecondary}
+                          team={s.team}
                           size="xs"
                         />
                         <div className="min-w-0">
@@ -1796,7 +1817,7 @@ export const PublicWebsite: React.FC<{
                 <h2 className="text-base font-display font-bold text-[#0B192C]">
                   Team Goals Scored vs Conceded
                 </h2>
-                <BarChartSvg
+                <BarChart
                   data={standings.map((r) => ({
                     label: r.team.name,
                     value: r.gf,
@@ -1818,6 +1839,9 @@ export const PublicWebsite: React.FC<{
                 </span>
               </div>
 
+              {compDisciplinary.length === 0 && (
+                <p className="px-5 py-4 text-xs text-[#475569]">No cards recorded in this competition.</p>
+              )}
               {/* Mobile card list */}
               <div className="sm:hidden divide-y divide-[#EDF2F7]">
                 {compDisciplinary.map((rec) => {
@@ -1845,7 +1869,7 @@ export const PublicWebsite: React.FC<{
               </div>
 
               {/* Desktop & tablet table */}
-              <div className="hidden sm:block overflow-x-auto">
+              <div className="hidden sm:block overflow-x-auto" role="region" aria-label="Table" tabIndex={0}>
                 <table className="w-full text-sm">
                   <thead className="bg-[#F8FAFC] border-b border-[#DCE3EB] text-xs text-[#475569]">
                     <tr>
@@ -1898,6 +1922,7 @@ export const PublicWebsite: React.FC<{
                 </p>
               </div>
               <select
+                aria-label="Announcement category"
                 value={announcementCategory}
                 onChange={(e) => setAnnouncementCategory(e.target.value)}
                 className="px-3 py-2 min-h-[44px] sm:min-h-0 text-xs bg-white border border-[#DCE3EB] rounded-lg"
@@ -1908,6 +1933,7 @@ export const PublicWebsite: React.FC<{
                 <option value="League Regulations">League Regulations</option>
                 <option value="Registration Deadline">Registration Deadline</option>
                 <option value="Competition Opening">Competition Opening</option>
+                <option value="League Decision">League Decision</option>
                 <option value="Emergency">Emergency</option>
               </select>
             </div>
@@ -1951,7 +1977,7 @@ export const PublicWebsite: React.FC<{
                       <h2 className="text-lg font-display font-bold text-[#0B192C]">
                         {ann.title}
                       </h2>
-                      <p className="text-sm text-[#334155] leading-relaxed">
+                      <p className="text-sm text-[#334155] leading-relaxed whitespace-pre-line">
                         {ann.content}
                       </p>
                     </article>
@@ -2010,13 +2036,11 @@ export const PublicWebsite: React.FC<{
             >
               Announcements
             </button>
-            <button
-              type="button"
-              onClick={onOpenLogin}
+            <Link href="/login" prefetch={false}
               className="text-[#CBD5E1] hover:text-white font-medium py-1"
             >
               Login
-            </button>
+            </Link>
           </div>
         </div>
       </footer>
@@ -2036,10 +2060,7 @@ export const PublicWebsite: React.FC<{
           <div className="space-y-5">
             <div className="flex items-center gap-4">
               <TeamCrest
-                name={selectedTeam.name}
-                shortCode={selectedTeam.shortCode}
-                primary={selectedTeam.logoPrimary}
-                secondary={selectedTeam.logoSecondary}
+                team={selectedTeam}
                 size="lg"
               />
               <div>
@@ -2054,13 +2075,13 @@ export const PublicWebsite: React.FC<{
 
             <div className="grid grid-cols-2 gap-4 pt-4 border-t border-[#DCE3EB] text-sm">
               <div>
-                <p className="text-xs text-[#64748B]">Head Coach</p>
+                <p className="text-xs text-[#5B6B80]">Head Coach</p>
                 <p className="font-semibold text-[#0B192C] mt-0.5">
                   {selectedTeam.headCoachName}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-[#64748B]">Total Registered Players</p>
+                <p className="text-xs text-[#5B6B80]">Total Registered Players</p>
                 <p className="font-mono-num font-bold text-[#0F5132] mt-0.5 flex items-center gap-1.5">
                   <Users className="w-4 h-4" />
                   {selectedTeam.totalPlayers} Players
@@ -2068,20 +2089,20 @@ export const PublicWebsite: React.FC<{
               </div>
               {selectedTeam.assistantCoachName && (
                 <div>
-                  <p className="text-xs text-[#64748B]">Assistant Coach</p>
+                  <p className="text-xs text-[#5B6B80]">Assistant Coach</p>
                   <p className="font-medium text-[#0B192C] mt-0.5">
                     {selectedTeam.assistantCoachName}
                   </p>
                 </div>
               )}
               <div>
-                <p className="text-xs text-[#64748B]">Division</p>
+                <p className="text-xs text-[#5B6B80]">Division</p>
                 <p className="font-semibold text-[#0F5132] mt-0.5">
                   {selectedTeam.division}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-[#64748B]">District</p>
+                <p className="text-xs text-[#5B6B80]">District</p>
                 <p className="font-medium text-[#0B192C] mt-0.5">
                   {getDistrict(selectedTeam.districtId)?.name}
                 </p>
@@ -2127,7 +2148,7 @@ export const PublicWebsite: React.FC<{
                     >
                       <div className="flex items-center justify-between">
                         <span className="font-semibold text-[#0B192C]">{group.label}</span>
-                        <span className="font-mono-num text-[11px] text-[#64748B]">
+                        <span className="font-mono-num text-[11px] text-[#5B6B80]">
                           {group.entries.length}
                         </span>
                       </div>
@@ -2176,7 +2197,7 @@ export const PublicWebsite: React.FC<{
                         </span>
                         <span className="font-mono-num text-[#475569] shrink-0">
                           {m.status === 'Played'
-                            ? `${m.homeScore}-${m.awayScore}`
+                            ? formatScore(m)
                             : `${m.date} ${m.kickoffTime}`}
                         </span>
                       </div>
@@ -2211,10 +2232,7 @@ export const PublicWebsite: React.FC<{
               <div className="flex items-center gap-2.5 min-w-0">
                 {getTeam(selectedMatch.homeTeamId) && (
                   <TeamCrest
-                    name={getTeam(selectedMatch.homeTeamId)!.name}
-                    shortCode={getTeam(selectedMatch.homeTeamId)!.shortCode}
-                    primary={getTeam(selectedMatch.homeTeamId)!.logoPrimary}
-                    secondary={getTeam(selectedMatch.homeTeamId)!.logoSecondary}
+                    team={getTeam(selectedMatch.homeTeamId)!}
                     size="md"
                   />
                 )}
@@ -2226,7 +2244,7 @@ export const PublicWebsite: React.FC<{
               <div className="text-center shrink-0">
                 <p className="font-mono-num text-2xl font-bold text-[#0B192C]">
                   {selectedMatch.status === 'Played'
-                    ? `${selectedMatch.homeScore} - ${selectedMatch.awayScore}`
+                    ? formatScore(selectedMatch)
                     : 'vs'}
                 </p>
                 <div className="mt-1">
@@ -2240,10 +2258,7 @@ export const PublicWebsite: React.FC<{
                 </span>
                 {getTeam(selectedMatch.awayTeamId) && (
                   <TeamCrest
-                    name={getTeam(selectedMatch.awayTeamId)!.name}
-                    shortCode={getTeam(selectedMatch.awayTeamId)!.shortCode}
-                    primary={getTeam(selectedMatch.awayTeamId)!.logoPrimary}
-                    secondary={getTeam(selectedMatch.awayTeamId)!.logoSecondary}
+                    team={getTeam(selectedMatch.awayTeamId)!}
                     size="md"
                   />
                 )}
@@ -2328,7 +2343,7 @@ export const PublicWebsite: React.FC<{
                         )}
                         {side.subs && side.subs.length > 0 && (
                           <div className="pt-2 border-t border-[#EDF2F7] space-y-1">
-                            <p className="text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">
+                            <p className="text-[10px] font-semibold uppercase tracking-wide text-[#5B6B80]">
                               Substitutes
                             </p>
                             <div className="flex flex-wrap gap-1">
@@ -2366,7 +2381,7 @@ export const PublicWebsite: React.FC<{
                         <span className="inline-flex items-center gap-1.5 font-medium text-[#0B192C]">
                           <span>{g.playerName}</span>
                           <FootballIcon className="w-3.5 h-3.5" />
-                          <span className="text-[#64748B] font-normal">
+                          <span className="text-[#5B6B80] font-normal">
                             · {getTeam(g.teamId)?.name}
                           </span>
                         </span>
@@ -2397,7 +2412,7 @@ export const PublicWebsite: React.FC<{
                   </h4>
                   <div className="grid grid-cols-2 gap-3 text-xs">
                     <div className="space-y-1.5">
-                      <p className="text-[11px] font-semibold text-[#64748B]">
+                      <p className="text-[11px] font-semibold text-[#5B6B80]">
                         {getTeam(selectedMatch.homeTeamId)?.name}
                       </p>
                       {homeCards.length > 0 ? (
@@ -2417,7 +2432,7 @@ export const PublicWebsite: React.FC<{
                                   : 'bg-[#DC2626] border-[#991B1B]'
                               }`}
                             />
-                            <span className="font-mono-num text-[#64748B] ml-auto">
+                            <span className="font-mono-num text-[#5B6B80] ml-auto">
                               {c.minute}&apos;
                             </span>
                           </div>
@@ -2427,7 +2442,7 @@ export const PublicWebsite: React.FC<{
                       )}
                     </div>
                     <div className="space-y-1.5">
-                      <p className="text-[11px] font-semibold text-[#64748B] text-right">
+                      <p className="text-[11px] font-semibold text-[#5B6B80] text-right">
                         {getTeam(selectedMatch.awayTeamId)?.name}
                       </p>
                       {awayCards.length > 0 ? (
@@ -2447,7 +2462,7 @@ export const PublicWebsite: React.FC<{
                                   : 'bg-[#DC2626] border-[#991B1B]'
                               }`}
                             />
-                            <span className="font-mono-num text-[#64748B]">
+                            <span className="font-mono-num text-[#5B6B80]">
                               {c.minute}&apos;
                             </span>
                           </div>
@@ -2506,10 +2521,10 @@ export const PublicWebsite: React.FC<{
       >
         {selectedAnnouncement && (
           <div className="space-y-4">
-            <p className="text-sm text-[#334155] leading-relaxed">
+            <p className="text-sm text-[#334155] leading-relaxed whitespace-pre-line">
               {selectedAnnouncement.content}
             </p>
-            <p className="text-xs text-[#64748B] pt-3 border-t border-[#DCE3EB]">
+            <p className="text-xs text-[#5B6B80] pt-3 border-t border-[#DCE3EB]">
               Issued by: {selectedAnnouncement.authorName}
             </p>
           </div>
@@ -2518,3 +2533,15 @@ export const PublicWebsite: React.FC<{
     </div>
   );
 };
+
+/** A full page for when there is nothing to show yet. */
+export const PublicNotice: React.FC<{ title: string; text: string }> = ({ title, text }) => (
+  <main className="min-h-screen flex items-center justify-center p-6 bg-[#0B192C] text-white text-center">
+    <div className="max-w-md space-y-3">
+      <Trophy className="w-8 h-8 mx-auto text-[#10B981]" />
+      <p className="font-display font-semibold">HargeisaScore</p>
+      <h1 className="text-2xl font-display font-bold">{title}</h1>
+      <p className="text-sm text-[#CBD5E1]">{text}</p>
+    </div>
+  </main>
+);

@@ -1,47 +1,31 @@
+'use client';
+
 import React, { useMemo, useState } from 'react';
 import {
   Activity,
-  Bell,
   Building2,
-  FileSpreadsheet,
   FileText,
-  Globe,
   KeyRound,
   LayoutDashboard,
-  LogOut,
   MapPin,
-  Menu,
-  Printer,
   Search,
   Settings,
   ShieldCheck,
   Trophy,
   Users,
-  X,
 } from 'lucide-react';
-import { useRclms } from '../../context/RclmsContext';
-import {
-  AccountStatus,
-  Competition,
-  District,
-  LeagueManager,
-  Stadium,
-  StadiumAdmin,
-} from '../../types/rclms';
-import {
-  BarChartSvg,
-  Modal,
-  Pagination,
-  StatCard,
-  StatusBadge,
-  TeamCrest,
-} from '../shared/RclmsPrimitives';
-import {
-  CompetitionFormModal,
-  DistrictFormModal,
-  ManagerFormModal,
-  StadiumFormModal,
-} from './AdminModals';
+import { BarChart } from '@/components/shared/BarChart';
+import { DashboardShell, useSection, type NavItem } from '@/components/shared/DashboardShell';
+import { CheckField, NumberField, primaryButton, TextField } from '@/components/shared/form';
+import { ExportButtons, ReportTable } from '@/components/shared/ReportView';
+import { ConfirmDialog, EmptyState, Modal, Pagination, StatCard, StatusBadge, TeamCrest } from '@/components/shared/ui';
+import { useLeague } from '@/context/LeagueContext';
+import { activityReport, competitionsReport, fixturesReport, stadiumsReport, teamsReport } from '@/domain/reports';
+import { api } from '@/lib/api';
+import type {
+  AccountStatus, Competition, District, LeagueManager, MatchStatus, Stadium, SystemSettings,
+} from '@/types/league';
+import { CompetitionFormModal, DistrictFormModal, ManagerFormModal, StadiumFormModal } from './AdminModals';
 
 type AdminTab =
   | 'overview'
@@ -54,7 +38,7 @@ type AdminTab =
   | 'logs'
   | 'settings';
 
-const ADMIN_NAV: { id: AdminTab; label: string; icon: React.FC<{ className?: string }> }[] = [
+const ADMIN_NAV: NavItem<AdminTab>[] = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
   { id: 'managers', label: 'League Managers', icon: Users },
   { id: 'competitions', label: 'Competitions', icon: Trophy },
@@ -66,30 +50,37 @@ const ADMIN_NAV: { id: AdminTab; label: string; icon: React.FC<{ className?: str
   { id: 'settings', label: 'System Settings', icon: Settings },
 ];
 
+const MATCH_STATUSES: MatchStatus[] = ['Scheduled', 'Upcoming', 'Live', 'Played', 'Postponed', 'Cancelled'];
+const REPORTS = ['Matches', 'Competition summary', 'Team registrations', 'Stadium utilisation'] as const;
+type ReportType = (typeof REPORTS)[number];
+
+type ManagerAction = { manager: LeagueManager; kind: AccountStatus | 'reset' };
+const MANAGER_ACTIONS: Record<ManagerAction['kind'], { title: string; label: string; done: string; describe: (m: LeagueManager) => string }> = {
+  Active: {
+    title: 'Activate Account', label: 'Activate', done: 'Account activated',
+    describe: (m) => `${m.fullName} can sign in again and manage the assigned competitions.`,
+  },
+  Suspended: {
+    title: 'Suspend Account', label: 'Suspend', done: 'Account suspended',
+    describe: (m) => `${m.fullName} loses access at once, until you activate the account again.`,
+  },
+  Inactive: {
+    title: 'Deactivate Account', label: 'Deactivate', done: 'Account deactivated',
+    describe: (m) => `${m.fullName} loses access at once. Use this for people who no longer manage a competition.`,
+  },
+  reset: {
+    title: 'Send Password Reset', label: 'Send Email', done: 'Password reset email sent',
+    describe: (m) => `Send a link to ${m.email} for choosing a new password?`,
+  },
+};
+
 export const SuperAdminDashboard: React.FC = () => {
   const {
-    setExperience,
-    logout,
-    districts,
-    stadiums,
-    stadiumAdmins,
-    competitions,
-    managers,
-    teams,
-    fixtures,
-    activityLogs,
-    settings,
-    setManagerStatus,
-    initiateManagerPasswordReset,
-    setStadiumAdminStatus,
-    updateSettings,
-    notify,
-  } = useRclms();
+    districts, stadiums, stadiumContacts, competitions, managers, admins, teams, fixtures, activityLogs, settings, act,
+  } = useLeague();
 
-  const [tab, setTab] = useState<AdminTab>('overview');
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [notifOpen, setNotifOpen] = useState(false);
-  const [stadiumSubTab, setStadiumSubTab] = useState<'venues' | 'accounts'>('venues');
+  const [tab, setTab] = useSection(ADMIN_NAV);
+  const [stadiumSubTab, setStadiumSubTab] = useState<'venues' | 'contacts'>('venues');
 
   // Filters
   const [managerSearch, setManagerSearch] = useState('');
@@ -101,6 +92,7 @@ export const SuperAdminDashboard: React.FC = () => {
   const [logCategory, setLogCategory] = useState('all');
   const [logPage, setLogPage] = useState(1);
 
+  const [reportType, setReportType] = useState<ReportType>('Matches');
   const [reportComp, setReportComp] = useState('all');
   const [reportDistrict, setReportDistrict] = useState('all');
   const [reportStatus, setReportStatus] = useState('all');
@@ -112,8 +104,6 @@ export const SuperAdminDashboard: React.FC = () => {
 
   const [stadiumModalOpen, setStadiumModalOpen] = useState(false);
   const [editingStadium, setEditingStadium] = useState<Stadium | null>(null);
-  const [editingStadiumAdmin, setEditingStadiumAdmin] =
-    useState<StadiumAdmin | null>(null);
 
   const [compModalOpen, setCompModalOpen] = useState(false);
   const [editingComp, setEditingComp] = useState<Competition | null>(null);
@@ -122,8 +112,7 @@ export const SuperAdminDashboard: React.FC = () => {
   const [districtModalOpen, setDistrictModalOpen] = useState(false);
   const [editingDistrict, setEditingDistrict] = useState<District | null>(null);
 
-  // System settings state
-  const [draftSettings, setDraftSettings] = useState(settings);
+  const [managerAction, setManagerAction] = useState<ManagerAction | null>(null);
 
   const playedMatches = fixtures.filter((f) => f.status === 'Played').length;
   const upcomingMatches = fixtures.filter((f) => f.status === 'Upcoming').length;
@@ -131,20 +120,6 @@ export const SuperAdminDashboard: React.FC = () => {
 
   const getDistrictName = (id: string) =>
     districts.find((d) => d.id === id)?.name || '—';
-
-  const exportCsv = (filename: string, rows: string[][]) => {
-    const csv = rows
-      .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(','))
-      .join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(url);
-    notify('Report exported', `${filename} downloaded.`);
-  };
 
   const filteredManagers = useMemo(
     () =>
@@ -211,137 +186,45 @@ export const SuperAdminDashboard: React.FC = () => {
     [fixtures, reportComp, reportStatus, reportDate, reportDistrict, stadiums]
   );
 
+  const report = () => {
+    const inScope = teams.filter(
+      (t) => (reportComp === 'all' || t.competitionId === reportComp) && (reportDistrict === 'all' || t.districtId === reportDistrict)
+    );
+    switch (reportType) {
+      case 'Matches':
+        return fixturesReport(reportType, filteredReportFixtures, { teams, stadiums, competitions });
+      case 'Competition summary':
+        return competitionsReport(competitions.filter((c) => reportComp === 'all' || c.id === reportComp), teams, fixtures);
+      case 'Team registrations':
+        return teamsReport(inScope, districts);
+      case 'Stadium utilisation':
+        return stadiumsReport(
+          stadiums.filter((s) => reportDistrict === 'all' || s.districtId === reportDistrict),
+          districts,
+          filteredReportFixtures
+        );
+    }
+  };
+  const reportScope = competitions.find((c) => c.id === reportComp)?.name ?? 'All competitions';
+
   return (
-    <div className="min-h-screen flex bg-[#F6F8FA] text-[#0B192C]">
-      {sidebarOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-[#07111E]/50 lg:hidden"
-          onClick={() => setSidebarOpen(false)}
-        />
-      )}
-
-      {/* Super Admin Sidebar */}
-      <aside
-        className={`fixed lg:static inset-y-0 left-0 z-50 w-64 bg-[#07111E] text-white flex flex-col border-r border-[#1D395E] transition-transform duration-200 ${
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
-        }`}
-      >
-        <div className="h-16 px-5 flex items-center justify-between border-b border-[#1D395E]">
-          <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-md bg-[#0F5132] border border-[#198754] inline-flex items-center justify-center">
-              <ShieldCheck className="w-4 h-4 text-white" />
-            </span>
-            <div>
-              <p className="font-display font-bold text-sm leading-none">HargeisaScore</p>
-              <p className="text-[11px] text-[#94A3B8] mt-1">System Admin</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setSidebarOpen(false)}
-            className="lg:hidden p-1 text-[#CBD5E1]"
-            aria-label="Close sidebar"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
-          {ADMIN_NAV.map((item) => {
-            const Icon = item.icon;
-            const active = tab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  setTab(item.id);
-                  setSidebarOpen(false);
-                }}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
-                  active
-                    ? 'bg-[#0F5132] text-white'
-                    : 'text-[#CBD5E1] hover:bg-[#132844] hover:text-white'
-                }`}
-              >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span className="truncate">{item.label}</span>
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className="p-4 border-t border-[#1D395E]">
-          <button
-            type="button"
-            onClick={() => setExperience('public')}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-[#132844] hover:bg-[#1D395E] text-xs font-medium text-[#A7F3D0]"
-          >
-            <Globe className="w-3.5 h-3.5" />
-            View Public Website
-          </button>
-        </div>
-      </aside>
-
-      {/* Main Column */}
-      <div className="flex-1 flex flex-col min-w-0">
-        <header className="h-16 bg-white border-b border-[#DCE3EB] px-4 sm:px-6 flex items-center justify-between gap-4 sticky top-0 z-20">
-          <div className="flex items-center gap-3 min-w-0">
-            <button
-              type="button"
-              onClick={() => setSidebarOpen(true)}
-              className="lg:hidden p-2 rounded-lg border border-[#DCE3EB]"
-              aria-label="Open menu"
-            >
-              <Menu className="w-4 h-4" />
-            </button>
-            <div className="min-w-0">
-              <p className="text-xs text-[#64748B] truncate">
-                System Admin / {settings.currentSeason}
-              </p>
-              <h1 className="text-base font-display font-bold text-[#0B192C] truncate">
-                {ADMIN_NAV.find((n) => n.id === tab)?.label}
-              </h1>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3 shrink-0">
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setNotifOpen((v) => !v)}
-                className="p-2 rounded-lg border border-[#DCE3EB] text-[#334155] hover:bg-[#F8FAFC] relative"
-                aria-label="Platform alerts"
-              >
-                <Bell className="w-4 h-4" />
-              </button>
-              {notifOpen && (
-                <div className="absolute right-0 mt-2 w-72 bg-white border border-[#DCE3EB] rounded-lg shadow-lg p-3 z-30 space-y-2 text-xs">
-                  <p className="font-semibold text-[#0B192C]">
-                    Platform Governance Alerts
-                  </p>
-                  <p className="text-[#475569]">
-                    {stadiums.filter((s) => s.status === 'Maintenance').length} stadium(s) currently flagged under Maintenance.
-                  </p>
-                  <p className="text-[#475569]">
-                    {teams.filter((t) => t.status === 'Pending').length} club registrations awaiting manager review.
-                  </p>
-                </div>
-              )}
-            </div>
-
-            <button
-              type="button"
-              onClick={logout}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-[#0B192C] text-white rounded-lg hover:bg-[#132844] whitespace-nowrap"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              Sign Out
-            </button>
-          </div>
-        </header>
-
-        <main className="flex-1 p-4 sm:p-6 space-y-6 max-w-7xl w-full mx-auto">
+    <DashboardShell
+      role="System Admin"
+      icon={ShieldCheck}
+      items={ADMIN_NAV}
+      section={tab}
+      onSection={setTab}
+      context={`System Admin / ${settings.currentSeason}`}
+      alerts={[
+        { count: stadiums.filter((s) => s.status === 'Maintenance').length, text: 'stadium(s) under maintenance.' },
+        { count: teams.filter((t) => t.status === 'Pending').length, text: 'team registration(s) waiting for a League Manager.' },
+        {
+          count: competitions.filter((c) => c.status !== 'Completed' && c.managerIds.length === 0).length,
+          text: 'open competition(s) without a League Manager.',
+          urgent: true,
+        },
+      ]}
+    >
           {/* OVERVIEW */}
           {tab === 'overview' && (
             <div className="space-y-6">
@@ -395,7 +278,7 @@ export const SuperAdminDashboard: React.FC = () => {
                   <h2 className="text-sm font-display font-bold text-[#0B192C]">
                     Competition Activity Across Districts
                   </h2>
-                  <BarChartSvg
+                  <BarChart
                     data={districts.map((d) => ({
                       label: d.name,
                       value: teams.filter((t) => t.districtId === d.id).length,
@@ -423,18 +306,19 @@ export const SuperAdminDashboard: React.FC = () => {
                     </button>
                   </div>
                   <div className="divide-y divide-[#EDF2F7]">
+                    {activityLogs.length === 0 && <p className="p-5 text-xs text-[#475569]">Nothing has been recorded yet.</p>}
                     {activityLogs.slice(0, 5).map((log) => (
                       <div key={log.id} className="px-5 py-3 text-xs space-y-0.5">
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-semibold text-[#0B192C]">
                             {log.actor}
                           </span>
-                          <span className="font-mono-num text-[#64748B]">
+                          <span className="font-mono-num text-[#5B6B80]">
                             {log.timestamp}
                           </span>
                         </div>
                         <p className="text-[#475569]">
-                          {log.action} — <strong className="text-[#0B192C]">{log.affectedRecord}</strong>
+                          {log.action}: <strong className="text-[#0B192C]">{log.affectedRecord}</strong>
                         </p>
                       </div>
                     ))}
@@ -450,24 +334,22 @@ export const SuperAdminDashboard: React.FC = () => {
                     </h2>
                   </div>
                   <div className="divide-y divide-[#EDF2F7]">
-                    {teams.slice(0, 5).map((t) => (
+                    {teams.length === 0 && <p className="p-5 text-xs text-[#475569]">No teams are registered yet.</p>}
+                    {[...teams].sort((a, b) => b.registrationDate.localeCompare(a.registrationDate)).slice(0, 5).map((t) => (
                       <div
                         key={t.id}
                         className="px-5 py-3 flex items-center justify-between gap-3 text-xs"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <TeamCrest
-                            name={t.name}
-                            shortCode={t.shortCode}
-                            primary={t.logoPrimary}
-                            secondary={t.logoSecondary}
+                            team={t}
                             size="xs"
                           />
                           <div className="min-w-0">
                             <p className="font-semibold text-[#0B192C] truncate">
                               {t.name}
                             </p>
-                            <p className="text-[#64748B] truncate">
+                            <p className="text-[#5B6B80] truncate">
                               {getDistrictName(t.districtId)} · {t.totalPlayers} players
                             </p>
                           </div>
@@ -481,7 +363,7 @@ export const SuperAdminDashboard: React.FC = () => {
                 <div className="bg-white border border-[#DCE3EB] rounded-lg overflow-hidden">
                   <div className="px-5 py-3.5 border-b border-[#DCE3EB] flex items-center justify-between">
                     <h2 className="text-sm font-display font-bold text-[#0B192C]">
-                      Stadium & Competition Summaries
+                      Competition Summaries
                     </h2>
                     <button
                       type="button"
@@ -501,7 +383,7 @@ export const SuperAdminDashboard: React.FC = () => {
                           <p className="font-semibold text-[#0B192C] truncate">
                             {c.name}
                           </p>
-                          <p className="text-[#64748B]">
+                          <p className="text-[#5B6B80]">
                             {c.format} · {c.districtIds.length} districts ·{' '}
                             {teams.filter((t) => t.competitionId === c.id).length} teams
                           </p>
@@ -521,9 +403,10 @@ export const SuperAdminDashboard: React.FC = () => {
               <div className="bg-white border border-[#DCE3EB] rounded-lg p-4 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <div className="relative">
-                    <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
+                    <Search className="w-4 h-4 text-[#5B6B80] absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
-                      type="text"
+                      type="search"
+                      aria-label="Search League Managers"
                       value={managerSearch}
                       onChange={(e) => {
                         setManagerSearch(e.target.value);
@@ -534,6 +417,7 @@ export const SuperAdminDashboard: React.FC = () => {
                     />
                   </div>
                   <select
+                    aria-label="District"
                     value={managerDistrictFilter}
                     onChange={(e) => {
                       setManagerDistrictFilter(e.target.value);
@@ -549,6 +433,7 @@ export const SuperAdminDashboard: React.FC = () => {
                     ))}
                   </select>
                   <select
+                    aria-label="Account status"
                     value={managerStatusFilter}
                     onChange={(e) => {
                       setManagerStatusFilter(e.target.value as 'all' | AccountStatus);
@@ -576,7 +461,7 @@ export const SuperAdminDashboard: React.FC = () => {
               </div>
 
               <div className="bg-white border border-[#DCE3EB] rounded-lg overflow-hidden">
-                <div className="overflow-x-auto">
+                <div className="overflow-x-auto" role="region" aria-label="Table" tabIndex={0}>
                   <table className="w-full text-sm">
                     <thead className="bg-[#F8FAFC] border-b border-[#DCE3EB] text-xs text-[#475569]">
                       <tr>
@@ -594,7 +479,7 @@ export const SuperAdminDashboard: React.FC = () => {
                         <tr key={m.id} className="hover:bg-[#F8FAFC]">
                           <td className="py-3 px-4">
                             <p className="font-semibold text-[#0B192C]">{m.fullName}</p>
-                            <p className="text-xs text-[#64748B] font-mono-num">{m.phone}</p>
+                            <p className="text-xs text-[#5B6B80] font-mono-num">{m.phone}</p>
                           </td>
                           <td className="py-3 px-4 text-xs">
                             <p className="font-mono-num text-[#0B192C]">{m.email}</p>
@@ -638,7 +523,7 @@ export const SuperAdminDashboard: React.FC = () => {
                               </button>
                               <button
                                 type="button"
-                                onClick={() => initiateManagerPasswordReset(m.id)}
+                                onClick={() => setManagerAction({ manager: m, kind: 'reset' })}
                                 title="Initiate Password Reset"
                                 className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium border border-[#DCE3EB] rounded hover:bg-[#F1F5F9]"
                               >
@@ -649,13 +534,13 @@ export const SuperAdminDashboard: React.FC = () => {
                                 aria-label={`Set status for ${m.fullName}`}
                                 value={m.status}
                                 onChange={(e) =>
-                                  setManagerStatus(m.id, e.target.value as AccountStatus)
+                                  setManagerAction({ manager: m, kind: e.target.value as AccountStatus })
                                 }
                                 className="px-2 py-1 text-xs border border-[#DCE3EB] rounded bg-white"
                               >
                                 <option value="Active">Active</option>
-                                <option value="Suspended">Suspend</option>
-                                <option value="Inactive">Deactivate</option>
+                                <option value="Suspended">Suspended</option>
+                                <option value="Inactive">Inactive</option>
                               </select>
                             </div>
                           </td>
@@ -664,6 +549,11 @@ export const SuperAdminDashboard: React.FC = () => {
                     </tbody>
                   </table>
                 </div>
+                {filteredManagers.length === 0 && (
+                  <p className="p-6 text-xs text-[#475569]">
+                    {managers.length ? 'No League Manager matches these filters.' : 'No League Managers yet. Register the first one.'}
+                  </p>
+                )}
                 <Pagination
                   page={managerPage}
                   totalPages={Math.max(1, Math.ceil(filteredManagers.length / managerPageSize))}
@@ -692,14 +582,14 @@ export const SuperAdminDashboard: React.FC = () => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setStadiumSubTab('accounts')}
+                    onClick={() => setStadiumSubTab('contacts')}
                     className={`px-3 py-1.5 text-xs font-medium rounded-md ${
-                      stadiumSubTab === 'accounts'
+                      stadiumSubTab === 'contacts'
                         ? 'bg-white text-[#0B192C] shadow-xs'
                         : 'text-[#475569]'
                     }`}
                   >
-                    Stadium Admin Accounts ({stadiumAdmins.length})
+                    Stadium Contacts ({stadiumContacts.length})
                   </button>
                 </div>
 
@@ -707,7 +597,6 @@ export const SuperAdminDashboard: React.FC = () => {
                   type="button"
                   onClick={() => {
                     setEditingStadium(null);
-                    setEditingStadiumAdmin(null);
                     setStadiumModalOpen(true);
                   }}
                   className="px-4 py-2 text-xs font-semibold text-white bg-[#0F5132] hover:bg-[#146C43] rounded-lg whitespace-nowrap"
@@ -716,16 +605,18 @@ export const SuperAdminDashboard: React.FC = () => {
                 </button>
               </div>
 
-              {stadiumSubTab === 'venues' ? (
+              {stadiums.length === 0 ? (
+                <EmptyState title="No stadiums yet" description="Matches can be scheduled once a stadium is registered." />
+              ) : stadiumSubTab === 'venues' ? (
                 <div className="bg-white border border-[#DCE3EB] rounded-lg overflow-hidden">
-                  <div className="overflow-x-auto">
+                  <div className="overflow-x-auto" role="region" aria-label="Table" tabIndex={0}>
                     <table className="w-full text-sm">
                       <thead className="bg-[#F8FAFC] border-b border-[#DCE3EB] text-xs text-[#475569]">
                         <tr>
                           <th className="py-3 px-4 text-left font-semibold">Stadium</th>
                           <th className="py-3 px-4 text-left font-semibold">District</th>
                           <th className="py-3 px-4 text-right font-semibold">Capacity</th>
-                          <th className="py-3 px-4 text-left font-semibold">Assigned Admin</th>
+                          <th className="py-3 px-4 text-left font-semibold">Administrator</th>
                           <th className="py-3 px-4 text-right font-semibold">Matches</th>
                           <th className="py-3 px-4 text-left font-semibold">Status</th>
                           <th className="py-3 px-4 text-right font-semibold">Action</th>
@@ -733,27 +624,27 @@ export const SuperAdminDashboard: React.FC = () => {
                       </thead>
                       <tbody className="divide-y divide-[#EDF2F7]">
                         {stadiums.map((s) => {
-                          const admin = stadiumAdmins.find((a) => a.id === s.adminId);
+                          const admin = stadiumContacts.find((c) => c.stadiumId === s.id);
                           const usage = fixtures.filter((f) => f.stadiumId === s.id).length;
                           return (
                             <tr key={s.id} className="hover:bg-[#F8FAFC]">
                               <td className="py-3 px-4">
                                 <p className="font-semibold text-[#0B192C]">{s.name}</p>
-                                <p className="text-xs text-[#64748B]">
-                                  {s.location} · {s.surface}
+                                <p className="text-xs text-[#5B6B80]">
+                                  {[s.location, s.surface].filter(Boolean).join(' · ')}
                                 </p>
                               </td>
                               <td className="py-3 px-4 text-xs text-[#475569]">
                                 {getDistrictName(s.districtId)}
                               </td>
                               <td className="py-3 px-4 text-right font-mono-num">
-                                {s.capacity.toLocaleString()}
+                                {s.capacity.toLocaleString('en-US')}
                               </td>
                               <td className="py-3 px-4 text-xs">
                                 <p className="font-medium text-[#0B192C]">
                                   {admin?.fullName || 'Unassigned'}
                                 </p>
-                                <p className="text-[#64748B]">{admin?.email}</p>
+                                <p className="text-[#5B6B80]">{admin?.email}</p>
                               </td>
                               <td className="py-3 px-4 text-right font-mono-num font-bold text-[#0F5132]">
                                 {usage}
@@ -766,7 +657,6 @@ export const SuperAdminDashboard: React.FC = () => {
                                   type="button"
                                   onClick={() => {
                                     setEditingStadium(s);
-                                    setEditingStadiumAdmin(admin || null);
                                     setStadiumModalOpen(true);
                                   }}
                                   className="px-2.5 py-1 text-xs font-medium border border-[#DCE3EB] rounded hover:bg-[#F1F5F9]"
@@ -783,33 +673,29 @@ export const SuperAdminDashboard: React.FC = () => {
                 </div>
               ) : (
                 <div className="bg-white border border-[#DCE3EB] rounded-lg overflow-hidden">
-                  <div className="overflow-x-auto">
+                  <div className="overflow-x-auto" role="region" aria-label="Table" tabIndex={0}>
                     <table className="w-full text-sm">
                       <thead className="bg-[#F8FAFC] border-b border-[#DCE3EB] text-xs text-[#475569]">
                         <tr>
                           <th className="py-3 px-4 text-left font-semibold">Administrator</th>
                           <th className="py-3 px-4 text-left font-semibold">Assigned Stadium</th>
-                          <th className="py-3 px-4 text-left font-semibold">Last Active</th>
                           <th className="py-3 px-4 text-left font-semibold">Status</th>
                           <th className="py-3 px-4 text-right font-semibold">Actions</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[#EDF2F7]">
-                        {stadiumAdmins.map((sa) => {
+                        {stadiumContacts.map((sa) => {
                           const std = stadiums.find((s) => s.id === sa.stadiumId);
                           return (
-                            <tr key={sa.id} className="hover:bg-[#F8FAFC]">
+                            <tr key={sa.stadiumId} className="hover:bg-[#F8FAFC]">
                               <td className="py-3 px-4">
                                 <p className="font-semibold text-[#0B192C]">{sa.fullName}</p>
-                                <p className="text-xs text-[#64748B]">
-                                  {sa.email} · {sa.phone}
+                                <p className="text-xs text-[#5B6B80]">
+                                  {[sa.email, sa.phone].filter(Boolean).join(' · ')}
                                 </p>
                               </td>
                               <td className="py-3 px-4 text-xs font-medium text-[#0F5132]">
                                 {std?.name || '—'}
-                              </td>
-                              <td className="py-3 px-4 text-xs font-mono-num text-[#475569]">
-                                {sa.lastActive}
                               </td>
                               <td className="py-3 px-4">
                                 <StatusBadge status={sa.status} compact />
@@ -817,15 +703,13 @@ export const SuperAdminDashboard: React.FC = () => {
                               <td className="py-3 px-4 text-right">
                                 <button
                                   type="button"
-                                  onClick={() =>
-                                    setStadiumAdminStatus(
-                                      sa.id,
-                                      sa.status === 'Active' ? 'Suspended' : 'Active'
-                                    )
-                                  }
+                                  onClick={() => {
+                                    setEditingStadium(std ?? null);
+                                    setStadiumModalOpen(true);
+                                  }}
                                   className="px-2.5 py-1 text-xs font-medium border border-[#DCE3EB] rounded hover:bg-[#F1F5F9]"
                                 >
-                                  {sa.status === 'Active' ? 'Suspend' : 'Activate'}
+                                  Edit
                                 </button>
                               </td>
                             </tr>
@@ -842,7 +726,7 @@ export const SuperAdminDashboard: React.FC = () => {
           {/* COMPETITIONS */}
           {tab === 'competitions' && (
             <div className="space-y-4">
-              <div className="bg-white border border-[#DCE3EB] rounded-lg p-4 flex items-center justify-between gap-3">
+              <div className="bg-white border border-[#DCE3EB] rounded-lg p-4 flex flex-wrap items-center justify-between gap-3">
                 <p className="text-xs text-[#475569]">
                   Create and configure regional football competitions, assign districts, and designate League Managers.
                 </p>
@@ -858,7 +742,10 @@ export const SuperAdminDashboard: React.FC = () => {
                 </button>
               </div>
 
-              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {competitions.length === 0 && (
+                <EmptyState title="No competitions yet" description="Create a competition, then assign a League Manager to run it." />
+              )}
+              <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
                 {competitions.map((c) => {
                   const compTeamCount = teams.filter(
                     (t) => t.competitionId === c.id
@@ -889,17 +776,17 @@ export const SuperAdminDashboard: React.FC = () => {
                       <div className="space-y-3 pt-3 border-t border-[#EDF2F7]">
                         <div className="grid grid-cols-3 gap-2 text-xs">
                           <div>
-                            <p className="text-[#64748B]">Districts</p>
+                            <p className="text-[#5B6B80]">Districts</p>
                             <p className="font-mono-num font-bold">
                               {c.districtIds.length}
                             </p>
                           </div>
                           <div>
-                            <p className="text-[#64748B]">Teams</p>
+                            <p className="text-[#5B6B80]">Teams</p>
                             <p className="font-mono-num font-bold">{compTeamCount}</p>
                           </div>
                           <div>
-                            <p className="text-[#64748B]">Matches</p>
+                            <p className="text-[#5B6B80]">Matches</p>
                             <p className="font-mono-num font-bold">{compMatchCount}</p>
                           </div>
                         </div>
@@ -934,7 +821,7 @@ export const SuperAdminDashboard: React.FC = () => {
           {/* DISTRICTS */}
           {tab === 'districts' && (
             <div className="space-y-4">
-              <div className="bg-white border border-[#DCE3EB] rounded-lg p-4 flex items-center justify-between">
+              <div className="bg-white border border-[#DCE3EB] rounded-lg p-4 flex flex-wrap items-center justify-between gap-3">
                 <p className="text-xs text-[#475569]">
                   Manage administrative football districts across the HargeisaScore network.
                 </p>
@@ -949,6 +836,9 @@ export const SuperAdminDashboard: React.FC = () => {
                   + Add District
                 </button>
               </div>
+              {districts.length === 0 && (
+                <EmptyState title="No districts yet" description="Teams and stadiums belong to a district, so add these first." />
+              )}
               <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {districts.map((d) => (
                   <div
@@ -974,7 +864,7 @@ export const SuperAdminDashboard: React.FC = () => {
                       <h3 className="text-base font-display font-bold text-[#0B192C]">
                         {d.name}
                       </h3>
-                      <p className="text-xs text-[#64748B]">{d.region}</p>
+                      <p className="text-xs text-[#5B6B80]">{d.region}</p>
                     </div>
                     <div className="pt-3 border-t border-[#EDF2F7] flex justify-between text-xs text-[#475569] font-mono-num">
                       <span>
@@ -996,6 +886,17 @@ export const SuperAdminDashboard: React.FC = () => {
               <div className="bg-white border border-[#DCE3EB] rounded-lg p-4 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <select
+                    aria-label="Report"
+                    value={reportType}
+                    onChange={(e) => setReportType(e.target.value as ReportType)}
+                    className="px-3 py-2 text-xs font-semibold border border-[#DCE3EB] rounded-lg bg-[#F6F8FA]"
+                  >
+                    {REPORTS.map((r) => (
+                      <option key={r}>{r}</option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Competition"
                     value={reportComp}
                     onChange={(e) => setReportComp(e.target.value)}
                     className="px-3 py-2 text-xs border border-[#DCE3EB] rounded-lg bg-[#F6F8FA]"
@@ -1008,6 +909,7 @@ export const SuperAdminDashboard: React.FC = () => {
                     ))}
                   </select>
                   <select
+                    aria-label="District"
                     value={reportDistrict}
                     onChange={(e) => setReportDistrict(e.target.value)}
                     className="px-3 py-2 text-xs border border-[#DCE3EB] rounded-lg bg-[#F6F8FA]"
@@ -1019,91 +921,38 @@ export const SuperAdminDashboard: React.FC = () => {
                       </option>
                     ))}
                   </select>
-                  <select
-                    value={reportStatus}
-                    onChange={(e) => setReportStatus(e.target.value)}
-                    className="px-3 py-2 text-xs border border-[#DCE3EB] rounded-lg bg-[#F6F8FA]"
-                  >
-                    <option value="all">All Match Statuses</option>
-                    <option value="Played">Played</option>
-                    <option value="Upcoming">Upcoming</option>
-                    <option value="Scheduled">Scheduled</option>
-                  </select>
-                  <input
-                    type="date"
-                    value={reportDate}
-                    onChange={(e) => setReportDate(e.target.value)}
-                    className="px-3 py-2 text-xs border border-[#DCE3EB] rounded-lg bg-[#F6F8FA]"
-                  />
+                  {(reportType === 'Matches' || reportType === 'Stadium utilisation') && (
+                    <>
+                      <select
+                        aria-label="Match status"
+                        value={reportStatus}
+                        onChange={(e) => setReportStatus(e.target.value)}
+                        className="px-3 py-2 text-xs border border-[#DCE3EB] rounded-lg bg-[#F6F8FA]"
+                      >
+                        <option value="all">All Match Statuses</option>
+                        {MATCH_STATUSES.map((status) => (
+                          <option key={status}>{status}</option>
+                        ))}
+                      </select>
+                      <input
+                        type="date"
+                        aria-label="Match date"
+                        value={reportDate}
+                        onChange={(e) => setReportDate(e.target.value)}
+                        className="px-3 py-2 text-xs border border-[#DCE3EB] rounded-lg bg-[#F6F8FA]"
+                      />
+                    </>
+                  )}
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => window.print()}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-[#DCE3EB] rounded-lg"
-                  >
-                    <Printer className="w-3.5 h-3.5" />
-                    Print / PDF
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      exportCsv('hargeisascore-system-report.csv', [
-                        ['Competition', 'Round', 'Home', 'Away', 'Stadium', 'Date', 'Status'],
-                        ...filteredReportFixtures.map((f) => [
-                          competitions.find((c) => c.id === f.competitionId)?.name || '',
-                          f.round,
-                          teams.find((t) => t.id === f.homeTeamId)?.name || '',
-                          teams.find((t) => t.id === f.awayTeamId)?.name || '',
-                          stadiums.find((s) => s.id === f.stadiumId)?.name || '',
-                          f.date,
-                          f.status,
-                        ]),
-                      ])
-                    }
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#0F5132] hover:bg-[#146C43] rounded-lg"
-                  >
-                    <FileSpreadsheet className="w-3.5 h-3.5" />
-                    Export CSV
-                  </button>
-                </div>
+                <ExportButtons report={report()} scope={reportScope} />
               </div>
 
               <div className="bg-white border border-[#DCE3EB] rounded-lg overflow-hidden">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-xs">
-                    <thead className="bg-[#F8FAFC] border-b border-[#DCE3EB] text-[#475569]">
-                      <tr>
-                        <th className="py-3 px-4 text-left font-semibold">Competition</th>
-                        <th className="py-3 px-4 text-left font-semibold">Matchup</th>
-                        <th className="py-3 px-4 text-left font-semibold">Stadium</th>
-                        <th className="py-3 px-4 text-left font-semibold">Date</th>
-                        <th className="py-3 px-4 text-left font-semibold">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#EDF2F7]">
-                      {filteredReportFixtures.map((f) => (
-                        <tr key={f.id}>
-                          <td className="py-2.5 px-4 text-[#475569]">
-                            {competitions.find((c) => c.id === f.competitionId)?.name}
-                          </td>
-                          <td className="py-2.5 px-4 font-semibold text-[#0B192C]">
-                            {teams.find((t) => t.id === f.homeTeamId)?.name} vs{' '}
-                            {teams.find((t) => t.id === f.awayTeamId)?.name}
-                          </td>
-                          <td className="py-2.5 px-4 text-[#475569]">
-                            {stadiums.find((s) => s.id === f.stadiumId)?.name}
-                          </td>
-                          <td className="py-2.5 px-4 font-mono-num">{f.date}</td>
-                          <td className="py-2.5 px-4">
-                            <StatusBadge status={f.status} compact />
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <h2 className="px-4 py-3.5 text-base font-display font-bold text-[#0B192C]">
+                  {reportType}: {reportScope}
+                </h2>
+                <ReportTable report={report()} />
               </div>
             </div>
           )}
@@ -1114,9 +963,10 @@ export const SuperAdminDashboard: React.FC = () => {
               <div className="bg-white border border-[#DCE3EB] rounded-lg p-4 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <div className="relative">
-                    <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
+                    <Search className="w-4 h-4 text-[#5B6B80] absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
-                      type="text"
+                      type="search"
+                      aria-label="Search the activity log"
                       value={logSearch}
                       onChange={(e) => {
                         setLogSearch(e.target.value);
@@ -1127,6 +977,7 @@ export const SuperAdminDashboard: React.FC = () => {
                     />
                   </div>
                   <select
+                    aria-label="Event category"
                     value={logCategory}
                     onChange={(e) => {
                       setLogCategory(e.target.value);
@@ -1147,28 +998,11 @@ export const SuperAdminDashboard: React.FC = () => {
                   </select>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() =>
-                    exportCsv('hargeisascore-audit-logs.csv', [
-                      ['Timestamp', 'Actor', 'Role', 'Action', 'Affected Record'],
-                      ...filteredLogs.map((l) => [
-                        l.timestamp,
-                        l.actor,
-                        l.actorRole,
-                        l.action,
-                        l.affectedRecord,
-                      ]),
-                    ])
-                  }
-                  className="px-3.5 py-2 text-xs font-semibold text-white bg-[#0B192C] hover:bg-[#132844] rounded-lg"
-                >
-                  Export Audit CSV
-                </button>
+                <ExportButtons report={activityReport(filteredLogs)} scope="System" />
               </div>
 
               <div className="bg-white border border-[#DCE3EB] rounded-lg overflow-hidden">
-                <div className="overflow-x-auto">
+                <div className="overflow-x-auto" role="region" aria-label="Table" tabIndex={0}>
                   <table className="w-full text-sm">
                     <thead className="bg-[#F8FAFC] border-b border-[#DCE3EB] text-xs text-[#475569]">
                       <tr>
@@ -1182,12 +1016,12 @@ export const SuperAdminDashboard: React.FC = () => {
                     <tbody className="divide-y divide-[#EDF2F7]">
                       {pagedLogs.map((l) => (
                         <tr key={l.id} className="hover:bg-[#F8FAFC]">
-                          <td className="py-3 px-4 text-xs font-mono-num text-[#64748B]">
+                          <td className="py-3 px-4 text-xs font-mono-num text-[#5B6B80]">
                             {l.timestamp}
                           </td>
                           <td className="py-3 px-4 text-xs">
                             <p className="font-semibold text-[#0B192C]">{l.actor}</p>
-                            <p className="text-[#64748B]">{l.actorRole}</p>
+                            <p className="text-[#5B6B80]">{l.actorRole}</p>
                           </td>
                           <td className="py-3 px-4 text-xs text-[#334155]">{l.action}</td>
                           <td className="py-3 px-4 text-xs font-medium text-[#0B192C]">
@@ -1201,6 +1035,7 @@ export const SuperAdminDashboard: React.FC = () => {
                     </tbody>
                   </table>
                 </div>
+                {filteredLogs.length === 0 && <p className="p-6 text-xs text-[#475569]">No activity matches these filters.</p>}
                 <Pagination
                   page={logPage}
                   totalPages={Math.max(1, Math.ceil(filteredLogs.length / logPageSize))}
@@ -1213,6 +1048,45 @@ export const SuperAdminDashboard: React.FC = () => {
 
           {/* USER & ROLE MANAGEMENT */}
           {tab === 'roles' && (
+            <div className="space-y-4">
+            <div className="bg-white border border-[#DCE3EB] rounded-lg overflow-hidden">
+              <div className="px-5 py-4 border-b border-[#DCE3EB] flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-display font-bold text-[#0B192C]">People Who Can Sign In</h2>
+                  <p className="text-xs text-[#475569] mt-0.5">
+                    League Managers are registered and changed under League Managers. System Admins are added on the server.
+                  </p>
+                </div>
+                <button type="button" onClick={() => setTab('managers')} className="text-xs font-semibold text-[#0F5132] hover:underline">
+                  Manage League Managers
+                </button>
+              </div>
+              <div className="overflow-x-auto" role="region" aria-label="Table" tabIndex={0}>
+                <table className="w-full text-xs">
+                  <thead className="bg-[#F8FAFC] border-b border-[#DCE3EB] text-[#475569]">
+                    <tr>
+                      {['Name', 'Email', 'Role', 'Status', 'Registered'].map((heading) => (
+                        <th key={heading} className="py-3 px-4 text-left font-semibold">{heading}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#EDF2F7]">
+                    {[
+                      ...admins.map((a) => ({ ...a, role: 'System Admin' })),
+                      ...managers.map((m) => ({ ...m, role: 'League Manager' })),
+                    ].map((person) => (
+                      <tr key={person.id}>
+                        <td className="py-3 px-4 font-semibold text-[#0B192C]">{person.fullName}</td>
+                        <td className="py-3 px-4 font-mono-num">{person.email}</td>
+                        <td className="py-3 px-4">{person.role}</td>
+                        <td className="py-3 px-4"><StatusBadge status={person.status} compact /></td>
+                        <td className="py-3 px-4 font-mono-num text-[#475569]">{person.joinedDate}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
             <div className="bg-white border border-[#DCE3EB] rounded-lg overflow-hidden">
               <div className="px-5 py-4 border-b border-[#DCE3EB]">
                 <h2 className="text-sm font-display font-bold text-[#0B192C]">
@@ -1222,7 +1096,7 @@ export const SuperAdminDashboard: React.FC = () => {
                   Enforcing HargeisaScore access boundaries across all user groups
                 </p>
               </div>
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto" role="region" aria-label="Table" tabIndex={0}>
                 <table className="w-full text-sm">
                   <thead className="bg-[#F8FAFC] border-b border-[#DCE3EB] text-xs text-[#475569]">
                     <tr>
@@ -1240,7 +1114,7 @@ export const SuperAdminDashboard: React.FC = () => {
                         Authenticated Dashboard
                       </td>
                       <td className="py-3 px-4 text-[#475569]">
-                        Competitions, districts, stadiums, stadium accounts, League Manager registration & credentials, system settings, and audit logs.
+                        Competitions, districts, stadiums and their contacts, League Manager registration & credentials, system settings, and audit logs.
                       </td>
                     </tr>
                     <tr>
@@ -1280,190 +1154,45 @@ export const SuperAdminDashboard: React.FC = () => {
                 </table>
               </div>
             </div>
+            </div>
           )}
 
           {/* SYSTEM SETTINGS */}
-          {tab === 'settings' && (
-            <div className="bg-white border border-[#DCE3EB] rounded-lg p-6 space-y-5 max-w-3xl">
-              <div>
-                <h2 className="text-base font-display font-bold text-[#0B192C]">
-                  Platform Governance Settings
-                </h2>
-                <p className="text-xs text-[#475569] mt-0.5">
-                  Scheduling conflict windows, squad size bounds, and public publishing defaults
-                </p>
-              </div>
+          {tab === 'settings' && <SettingsForm key={JSON.stringify(settings)} settings={settings} />}
 
-              <div className="grid sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-medium text-[#334155] mb-1">
-                    Platform Name
-                  </label>
-                  <input
-                    type="text"
-                    value={draftSettings.platformName}
-                    onChange={(e) =>
-                      setDraftSettings({
-                        ...draftSettings,
-                        platformName: e.target.value,
-                      })
-                    }
-                    className="w-full px-3 py-2 text-sm border border-[#DCE3EB] rounded-lg"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-[#334155] mb-1">
-                    Current Season Label
-                  </label>
-                  <input
-                    type="text"
-                    value={draftSettings.currentSeason}
-                    onChange={(e) =>
-                      setDraftSettings({
-                        ...draftSettings,
-                        currentSeason: e.target.value,
-                      })
-                    }
-                    className="w-full px-3 py-2 text-sm border border-[#DCE3EB] rounded-lg"
-                  />
-                </div>
-              </div>
+      {/* Forms */}
+      {managerModalOpen && <ManagerFormModal onClose={() => setManagerModalOpen(false)} editing={editingManager} />}
+      {stadiumModalOpen && (
+        <StadiumFormModal
+          onClose={() => setStadiumModalOpen(false)}
+          editing={editingStadium}
+          contact={stadiumContacts.find((c) => c.stadiumId === editingStadium?.id) ?? null}
+        />
+      )}
+      {compModalOpen && <CompetitionFormModal onClose={() => setCompModalOpen(false)} editing={editingComp} />}
+      {districtModalOpen && <DistrictFormModal onClose={() => setDistrictModalOpen(false)} editing={editingDistrict} />}
 
-              <div className="grid sm:grid-cols-4 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-[#334155] mb-1">
-                    Match Duration (Min)
-                  </label>
-                  <input
-                    type="number"
-                    value={draftSettings.matchDurationMinutes}
-                    onChange={(e) =>
-                      setDraftSettings({
-                        ...draftSettings,
-                        matchDurationMinutes: Number(e.target.value),
-                      })
-                    }
-                    className="w-full px-3 py-2 text-sm font-mono-num border border-[#DCE3EB] rounded-lg"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-[#334155] mb-1">
-                    Conflict Buffer (Min)
-                  </label>
-                  <input
-                    type="number"
-                    value={draftSettings.minBufferMinutes}
-                    onChange={(e) =>
-                      setDraftSettings({
-                        ...draftSettings,
-                        minBufferMinutes: Number(e.target.value),
-                      })
-                    }
-                    className="w-full px-3 py-2 text-sm font-mono-num border border-[#DCE3EB] rounded-lg"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-[#334155] mb-1">
-                    Min Players / Team
-                  </label>
-                  <input
-                    type="number"
-                    value={draftSettings.minPlayersPerTeam}
-                    onChange={(e) =>
-                      setDraftSettings({
-                        ...draftSettings,
-                        minPlayersPerTeam: Number(e.target.value),
-                      })
-                    }
-                    className="w-full px-3 py-2 text-sm font-mono-num border border-[#DCE3EB] rounded-lg"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-[#334155] mb-1">
-                    Max Players / Team
-                  </label>
-                  <input
-                    type="number"
-                    value={draftSettings.maxPlayersPerTeam}
-                    onChange={(e) =>
-                      setDraftSettings({
-                        ...draftSettings,
-                        maxPlayersPerTeam: Number(e.target.value),
-                      })
-                    }
-                    className="w-full px-3 py-2 text-sm font-mono-num border border-[#DCE3EB] rounded-lg"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-2.5 pt-2 border-t border-[#EDF2F7]">
-                <label className="flex items-center gap-2 text-xs text-[#334155] cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={draftSettings.publicPortalEnabled}
-                    onChange={(e) =>
-                      setDraftSettings({
-                        ...draftSettings,
-                        publicPortalEnabled: e.target.checked,
-                      })
-                    }
-                    className="rounded border-[#DCE3EB] text-[#0F5132]"
-                  />
-                  Public League Website enabled (open access without login)
-                </label>
-                <label className="flex items-center gap-2 text-xs text-[#334155] cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={draftSettings.autoPublishFixtureChanges}
-                    onChange={(e) =>
-                      setDraftSettings({
-                        ...draftSettings,
-                        autoPublishFixtureChanges: e.target.checked,
-                      })
-                    }
-                    className="rounded border-[#DCE3EB] text-[#0F5132]"
-                  />
-                  Default to auto-publishing fixture change announcements on reschedule/postponement
-                </label>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => updateSettings(draftSettings)}
-                className="px-4 py-2 text-xs font-semibold text-white bg-[#0F5132] hover:bg-[#146C43] rounded-lg"
-              >
-                Save System Settings
-              </button>
-            </div>
-          )}
-        </main>
-      </div>
-
-      {/* Modals */}
-      <ManagerFormModal
-        open={managerModalOpen}
-        onClose={() => setManagerModalOpen(false)}
-        editing={editingManager}
-      />
-
-      <StadiumFormModal
-        open={stadiumModalOpen}
-        onClose={() => setStadiumModalOpen(false)}
-        editingStadium={editingStadium}
-        editingAdmin={editingStadiumAdmin}
-      />
-
-      <CompetitionFormModal
-        open={compModalOpen}
-        onClose={() => setCompModalOpen(false)}
-        editing={editingComp}
-      />
-
-      <DistrictFormModal
-        open={districtModalOpen}
-        onClose={() => setDistrictModalOpen(false)}
-        editing={editingDistrict}
-      />
+      {managerAction && (
+        <ConfirmDialog
+          open
+          onClose={() => setManagerAction(null)}
+          onConfirm={() => {
+            const { manager, kind } = managerAction;
+            return act(
+              () =>
+                kind === 'reset'
+                  ? api('POST', `/admin/managers/${manager.id}/password-reset`)
+                  : api('PATCH', `/admin/managers/${manager.id}/status`, { status: kind }),
+              MANAGER_ACTIONS[kind].done,
+              manager.fullName
+            );
+          }}
+          title={MANAGER_ACTIONS[managerAction.kind].title}
+          description={MANAGER_ACTIONS[managerAction.kind].describe(managerAction.manager)}
+          confirmLabel={MANAGER_ACTIONS[managerAction.kind].label}
+          tone={managerAction.kind === 'Suspended' || managerAction.kind === 'Inactive' ? 'red' : 'green'}
+        />
+      )}
 
       <Modal
         open={Boolean(viewingComp)}
@@ -1485,7 +1214,7 @@ export const SuperAdminDashboard: React.FC = () => {
                   Assigned Districts
                 </p>
                 <p className="text-[#475569]">
-                  {viewingComp.districtIds.map(getDistrictName).join(', ')}
+                  {viewingComp.districtIds.map(getDistrictName).join(', ') || 'None'}
                 </p>
               </div>
               <div>
@@ -1496,7 +1225,7 @@ export const SuperAdminDashboard: React.FC = () => {
                   {viewingComp.managerIds
                     .map((mid) => managers.find((m) => m.id === mid)?.fullName)
                     .filter(Boolean)
-                    .join(', ')}
+                    .join(', ') || 'Nobody yet'}
                 </p>
               </div>
             </div>
@@ -1522,6 +1251,46 @@ export const SuperAdminDashboard: React.FC = () => {
           </div>
         )}
       </Modal>
-    </div>
+    </DashboardShell>
+  );
+};
+
+const SettingsForm: React.FC<{ settings: SystemSettings }> = ({ settings }) => {
+  const { act } = useLeague();
+  const [draft, setDraft] = useState(settings);
+  const [pending, setPending] = useState(false);
+  const set = <K extends keyof SystemSettings>(key: K) => (value: SystemSettings[K]) => setDraft((d) => ({ ...d, [key]: value }));
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPending(true);
+    await act(() => api('PUT', '/admin/settings', draft), 'System settings saved');
+    setPending(false);
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="bg-white border border-[#DCE3EB] rounded-lg p-6 space-y-5 max-w-3xl">
+      <div>
+        <h2 className="text-base font-display font-bold text-[#0B192C]">Platform Governance Settings</h2>
+        <p className="text-xs text-[#475569] mt-0.5">These rules apply to every competition.</p>
+      </div>
+      <TextField label="Current Season" required maxLength={20} value={draft.currentSeason} onChange={set('currentSeason')} className="max-w-xs" />
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <NumberField label="Match Duration (Min)" min={20} max={240} value={draft.matchDurationMinutes} onChange={set('matchDurationMinutes')} />
+        <NumberField label="Conflict Buffer (Min)" min={0} max={240} value={draft.minBufferMinutes} onChange={set('minBufferMinutes')} />
+        <NumberField label="Min Players / Team" min={1} max={100} value={draft.minPlayersPerTeam} onChange={set('minPlayersPerTeam')} />
+        <NumberField label="Max Players / Team" min={1} max={100} value={draft.maxPlayersPerTeam} onChange={set('maxPlayersPerTeam')} />
+      </div>
+      <div className="space-y-2 pt-3 border-t border-[#EDF2F7]">
+        <CheckField label="Public website is open (when off, visitors see a notice)" checked={draft.publicPortalEnabled} onChange={set('publicPortalEnabled')} />
+        <CheckField
+          label="Publish an announcement by default when a match is rescheduled or postponed"
+          checked={draft.autoPublishFixtureChanges} onChange={set('autoPublishFixtureChanges')}
+        />
+      </div>
+      <button type="submit" disabled={pending} className={primaryButton}>
+        {pending ? 'Saving…' : 'Save System Settings'}
+      </button>
+    </form>
   );
 };
