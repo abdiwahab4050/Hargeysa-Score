@@ -30,7 +30,7 @@ export async function downloadPdf(report: Report, scope: string): Promise<string
   pdf.setFontSize(9).setTextColor(90).text(`${scope} · ${localDateTime(new Date())} (Hargeisa time)`, 14, 22);
   autoTable(pdf, {
     startY: 27,
-    head: [report.columns.map((c) => c.label)],
+    head: [report.columns.map((c) => ({ content: c.label, styles: { halign: c.numeric ? ('right' as const) : ('left' as const) } }))],
     body: report.rows.length ? report.rows : [[{ content: 'No records', colSpan: report.columns.length }]],
     styles: { fontSize: 8 },
     headStyles: { fillColor: [11, 25, 44] },

@@ -59,7 +59,12 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
   const page = PUBLIC_NAV.find((item) => `/${item.id}` === pathname)?.id ?? 'home';
   const league = competitions.find((c) => c.id === params.get('league'));
   const hasSelectedLeague = Boolean(league) || page !== 'home';
-  const activeComp = league ?? competitions.find((c) => c.status === 'Active') ?? competitions[0];
+  // Without a choice, show the running league with the most matches.
+  const busiest = useMemo(() => {
+    const matches = (id: string) => fixtures.filter((f) => f.competitionId === id).length;
+    return competitions.filter((c) => c.status === 'Active').sort((a, b) => matches(b.id) - matches(a.id))[0];
+  }, [competitions, fixtures]);
+  const activeComp = league ?? busiest ?? competitions[0];
   const selectedCompetitionId = activeComp?.id ?? '';
   const selectedDivision = DIVISIONS.find((d) => d === params.get('division')) ?? 'all';
 

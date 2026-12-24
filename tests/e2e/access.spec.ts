@@ -62,3 +62,8 @@ test('a forgotten password is reset through the emailed link', async ({ page, re
   await signIn(page, manager.email, 'Brand-new-2027');
   await expect(page).toHaveURL(/\/manager/);
 });
+
+test('unknown addresses are not found', async ({ page }) => {
+  for (const path of ['/nope', '/teams/anything']) expect((await page.goto(path))?.status()).toBe(404);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Page not found');
+});
