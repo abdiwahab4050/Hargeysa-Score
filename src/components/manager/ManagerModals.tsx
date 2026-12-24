@@ -149,7 +149,7 @@ export const TeamFormModal: React.FC<{ onClose: () => void; editingTeam: Team | 
                 }}
                 className="w-full text-xs file:mr-3 file:px-3 file:py-2 file:rounded-lg file:border-0 file:bg-[#E8F5EE] file:text-[#0F5132] file:font-semibold"
               />
-              <span className="block mt-1 text-[11px] text-[#64748B]">PNG, JPEG or WebP, up to 1 MB. Without an image, the crest is shown.</span>
+              <span className="block mt-1 text-[11px] text-[#5B6B80]">PNG, JPEG or WebP, up to 1 MB. Without an image, the crest is shown.</span>
             </label>
           </div>
           {team?.logoUrl && !logoFile && <CheckField label="Remove the current logo" checked={removeLogo} onChange={setRemoveLogo} />}
@@ -159,7 +159,7 @@ export const TeamFormModal: React.FC<{ onClose: () => void; editingTeam: Team | 
           <summary className="text-xs font-semibold text-[#0B192C] cursor-pointer">
             Squad by Position (Optional) · {listed.length} listed
           </summary>
-          <p className="mt-2 text-[11px] text-[#64748B]">
+          <p className="mt-2 text-[11px] text-[#5B6B80]">
             Names, jersey numbers or both, separated by commas or new lines. The list is shown publicly.
           </p>
           <div className="mt-3 grid sm:grid-cols-2 gap-3">
@@ -371,7 +371,7 @@ export const FixtureScheduleModal: React.FC<{ onClose: () => void; editingFixtur
 
         <details className="rounded-xl border border-[#DCE3EB] bg-[#F8FAFC] p-4" open={Boolean(fixture?.lineup)}>
           <summary className="text-xs font-semibold text-[#0B192C] cursor-pointer">Match Line-ups (Optional)</summary>
-          <p className="mt-2 text-[11px] text-[#64748B]">Separate players with commas or new lines. Visitors see them before kickoff.</p>
+          <p className="mt-2 text-[11px] text-[#5B6B80]">Separate players with commas or new lines. Visitors see them before kickoff.</p>
           <div className="mt-3 grid sm:grid-cols-2 gap-4">
             {LINEUP_SIDES.map((side) => {
               const field = (part: 'Formation' | 'Starters' | 'Substitutes') => {
@@ -598,12 +598,12 @@ export const MatchResultModal: React.FC<{ onClose: () => void; fixture: Fixture 
         {!kickedOff && <FormError message="This match has not kicked off yet. The result can be confirmed after kickoff." />}
         <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-4 bg-[#F8FAFC] border border-[#DCE3EB] rounded-lg p-4">
           <NumberField label={`${sides[0].label} (home)`} min={0} max={99} value={homeScore} onChange={setHomeScore} />
-          <span className="font-mono-num text-lg font-bold text-[#64748B] pb-2">:</span>
+          <span className="font-mono-num text-lg font-bold text-[#5B6B80] pb-2">:</span>
           <NumberField label={`${sides[1].label} (away)`} min={0} max={99} value={awayScore} onChange={setAwayScore} />
           {needsPenalties && (
             <>
               <NumberField label="Penalties (home) *" min={0} max={99} value={homePenalties} onChange={setHomePenalties} />
-              <span className="font-mono-num text-lg font-bold text-[#64748B] pb-2">:</span>
+              <span className="font-mono-num text-lg font-bold text-[#5B6B80] pb-2">:</span>
               <NumberField label="Penalties (away) *" min={0} max={99} value={awayPenalties} onChange={setAwayPenalties} />
             </>
           )}
@@ -777,7 +777,7 @@ export const AnnouncementFormModal: React.FC<{ onClose: () => void; editing: Ann
             </div>
             <h3 className="text-base font-display font-bold text-[#0B192C]">{title || 'Announcement headline'}</h3>
             <p className="text-sm text-[#334155] leading-relaxed whitespace-pre-line">{content || 'Your notice appears here.'}</p>
-            <p className="text-xs text-[#64748B] pt-2">Issued by {editing?.authorName ?? user.fullName}</p>
+            <p className="text-xs text-[#5B6B80] pt-2">Issued by {editing?.authorName ?? user.fullName}</p>
           </div>
         ) : (
           <>

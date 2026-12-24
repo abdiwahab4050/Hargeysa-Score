@@ -109,7 +109,7 @@ export const ManagerFormModal: React.FC<{ onClose: () => void; editing: LeagueMa
           />
           <CheckList label="Assigned Districts" items={named(districts)} selected={districtIds} onChange={setDistrictIds} />
         </div>
-        <p className="text-[11px] text-[#64748B]">The League Manager can only open and change the competitions ticked here.</p>
+        <p className="text-[11px] text-[#5B6B80]">The League Manager can only open and change the competitions ticked here.</p>
         <FormActions onCancel={onClose} submitLabel={editing ? 'Save Changes' : 'Register League Manager'} pending={form.pending} error={form.error} />
       </form>
     </Modal>
@@ -165,7 +165,7 @@ export const StadiumFormModal: React.FC<{ onClose: () => void; editing: Stadium 
         </div>
         <fieldset className="pt-1 space-y-3">
           <legend className="text-xs font-semibold text-[#0B192C]">Stadium Administrator (Optional)</legend>
-          <p className="text-[11px] text-[#64748B]">A contact record only. Stadium administrators do not have a login.</p>
+          <p className="text-[11px] text-[#5B6B80]">A contact record only. Stadium administrators do not have a login.</p>
           <div className="grid sm:grid-cols-2 gap-3">
             <TextField label="Full Name" value={contactName} onChange={setContactName} />
             <TextField label="Email" type="email" value={contactEmail} onChange={setContactEmail} />

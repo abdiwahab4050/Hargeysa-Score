@@ -1,20 +1,29 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 
 const labelClass = 'block text-xs font-medium text-[#334155] mb-1';
 const controlClass =
-  'w-full px-3 py-2 text-sm bg-white border border-[#DCE3EB] rounded-lg focus:outline-none focus:border-[#0F5132] focus:ring-2 focus:ring-[#0F5132]/15 disabled:bg-[#F8FAFC] disabled:text-[#64748B]';
+  'w-full px-3 py-2 text-sm bg-white border border-[#DCE3EB] rounded-lg focus:outline-none focus:border-[#0F5132] focus:ring-2 focus:ring-[#0F5132]/15 disabled:bg-[#F8FAFC] disabled:text-[#5B6B80]';
 
 type Common = { label: string; hint?: React.ReactNode; className?: string };
 
-const Field: React.FC<Common & { children: React.ReactNode }> = ({ label, hint, className, children }) => (
-  <label className={`block ${className ?? ''}`}>
-    <span className={labelClass}>{label}</span>
-    {children}
-    {hint && <span className="block mt-1 text-[11px] leading-relaxed text-[#64748B]">{hint}</span>}
-  </label>
-);
+const Field: React.FC<Common & { children: React.ReactElement<React.AriaAttributes> }> = ({ label, hint, className, children }) => {
+  const hintId = useId();
+  return (
+    <div className={className}>
+      <label className="block">
+        <span className={labelClass}>{label}</span>
+        {hint ? React.cloneElement(children, { 'aria-describedby': hintId }) : children}
+      </label>
+      {hint && (
+        <p id={hintId} className="mt-1 text-[11px] leading-relaxed text-[#5B6B80]">
+          {hint}
+        </p>
+      )}
+    </div>
+  );
+};
 
 type InputProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value' | 'className'>;
 
@@ -106,7 +115,7 @@ export const CheckList: React.FC<{
   <fieldset>
     <legend className="text-xs font-semibold text-[#0B192C] mb-2">{label}</legend>
     <div className="space-y-1 max-h-48 overflow-y-auto">
-      {items.length === 0 && <p className="text-xs text-[#64748B]">{empty}</p>}
+      {items.length === 0 && <p className="text-xs text-[#5B6B80]">{empty}</p>}
       {items.map((item) => (
         <CheckField
           key={item.id}

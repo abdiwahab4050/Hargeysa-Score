@@ -43,7 +43,7 @@ export const ReportTable: React.FC<{ report: Report }> = ({ report }) =>
   report.rows.length === 0 ? (
     <p className="p-6 text-xs text-[#475569]">There are no records for this report yet.</p>
   ) : (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto" role="region" aria-label="Table" tabIndex={0}>
       <table className="w-full text-xs">
         <caption className="sr-only">{report.title}</caption>
         <thead className="bg-[#F8FAFC] border-b border-[#DCE3EB] text-[#475569]">

@@ -109,7 +109,7 @@ export function DashboardShell<T extends string>({
               <Menu className="w-4 h-4" />
             </button>
             <div className="min-w-0">
-              <p className="text-xs text-[#64748B] truncate">{context}</p>
+              <p className="text-xs text-[#5B6B80] truncate">{context}</p>
               <h1 className="text-base font-display font-bold truncate">{items.find((i) => i.id === section)?.label}</h1>
             </div>
           </div>
@@ -117,7 +117,7 @@ export function DashboardShell<T extends string>({
           <div className="flex items-center gap-3 shrink-0">
             <div className="hidden sm:flex flex-col text-right">
               <span className="text-xs font-semibold">{user.fullName}</span>
-              <span className="text-[11px] text-[#64748B]">{user.email}</span>
+              <span className="text-[11px] text-[#5B6B80]">{user.email}</span>
             </div>
             <div className="relative">
               <button

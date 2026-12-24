@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { AlertCircle, ArrowLeft, Trophy } from 'lucide-react';
 
 export const primaryButton =
-  'w-full py-3 min-h-[46px] rounded-full bg-[#06A858] hover:bg-[#08BD64] active:scale-[0.99] disabled:opacity-60 text-white text-sm font-semibold tracking-wide shadow-[0_10px_28px_-8px_rgba(6,168,88,0.55)] transition-all';
+  'w-full py-3 min-h-[46px] rounded-full bg-[#07803F] hover:bg-[#066B36] active:scale-[0.99] disabled:opacity-60 text-white text-sm font-semibold tracking-wide shadow-[0_10px_28px_-8px_rgba(6,168,88,0.55)] transition-all';
 
 /** The dark split screen shared by sign-in, password recovery and password reset. */
 export const AuthShell: React.FC<{ children: React.ReactNode }> = ({ children }) => (

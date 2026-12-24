@@ -313,7 +313,7 @@ export const SuperAdminDashboard: React.FC = () => {
                           <span className="font-semibold text-[#0B192C]">
                             {log.actor}
                           </span>
-                          <span className="font-mono-num text-[#64748B]">
+                          <span className="font-mono-num text-[#5B6B80]">
                             {log.timestamp}
                           </span>
                         </div>
@@ -349,7 +349,7 @@ export const SuperAdminDashboard: React.FC = () => {
                             <p className="font-semibold text-[#0B192C] truncate">
                               {t.name}
                             </p>
-                            <p className="text-[#64748B] truncate">
+                            <p className="text-[#5B6B80] truncate">
                               {getDistrictName(t.districtId)} · {t.totalPlayers} players
                             </p>
                           </div>
@@ -383,7 +383,7 @@ export const SuperAdminDashboard: React.FC = () => {
                           <p className="font-semibold text-[#0B192C] truncate">
                             {c.name}
                           </p>
-                          <p className="text-[#64748B]">
+                          <p className="text-[#5B6B80]">
                             {c.format} · {c.districtIds.length} districts ·{' '}
                             {teams.filter((t) => t.competitionId === c.id).length} teams
                           </p>
@@ -403,7 +403,7 @@ export const SuperAdminDashboard: React.FC = () => {
               <div className="bg-white border border-[#DCE3EB] rounded-lg p-4 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <div className="relative">
-                    <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
+                    <Search className="w-4 h-4 text-[#5B6B80] absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
                       type="search"
                       aria-label="Search League Managers"
@@ -461,7 +461,7 @@ export const SuperAdminDashboard: React.FC = () => {
               </div>
 
               <div className="bg-white border border-[#DCE3EB] rounded-lg overflow-hidden">
-                <div className="overflow-x-auto">
+                <div className="overflow-x-auto" role="region" aria-label="Table" tabIndex={0}>
                   <table className="w-full text-sm">
                     <thead className="bg-[#F8FAFC] border-b border-[#DCE3EB] text-xs text-[#475569]">
                       <tr>
@@ -479,7 +479,7 @@ export const SuperAdminDashboard: React.FC = () => {
                         <tr key={m.id} className="hover:bg-[#F8FAFC]">
                           <td className="py-3 px-4">
                             <p className="font-semibold text-[#0B192C]">{m.fullName}</p>
-                            <p className="text-xs text-[#64748B] font-mono-num">{m.phone}</p>
+                            <p className="text-xs text-[#5B6B80] font-mono-num">{m.phone}</p>
                           </td>
                           <td className="py-3 px-4 text-xs">
                             <p className="font-mono-num text-[#0B192C]">{m.email}</p>
@@ -609,7 +609,7 @@ export const SuperAdminDashboard: React.FC = () => {
                 <EmptyState title="No stadiums yet" description="Matches can be scheduled once a stadium is registered." />
               ) : stadiumSubTab === 'venues' ? (
                 <div className="bg-white border border-[#DCE3EB] rounded-lg overflow-hidden">
-                  <div className="overflow-x-auto">
+                  <div className="overflow-x-auto" role="region" aria-label="Table" tabIndex={0}>
                     <table className="w-full text-sm">
                       <thead className="bg-[#F8FAFC] border-b border-[#DCE3EB] text-xs text-[#475569]">
                         <tr>
@@ -630,7 +630,7 @@ export const SuperAdminDashboard: React.FC = () => {
                             <tr key={s.id} className="hover:bg-[#F8FAFC]">
                               <td className="py-3 px-4">
                                 <p className="font-semibold text-[#0B192C]">{s.name}</p>
-                                <p className="text-xs text-[#64748B]">
+                                <p className="text-xs text-[#5B6B80]">
                                   {[s.location, s.surface].filter(Boolean).join(' · ')}
                                 </p>
                               </td>
@@ -644,7 +644,7 @@ export const SuperAdminDashboard: React.FC = () => {
                                 <p className="font-medium text-[#0B192C]">
                                   {admin?.fullName || 'Unassigned'}
                                 </p>
-                                <p className="text-[#64748B]">{admin?.email}</p>
+                                <p className="text-[#5B6B80]">{admin?.email}</p>
                               </td>
                               <td className="py-3 px-4 text-right font-mono-num font-bold text-[#0F5132]">
                                 {usage}
@@ -673,7 +673,7 @@ export const SuperAdminDashboard: React.FC = () => {
                 </div>
               ) : (
                 <div className="bg-white border border-[#DCE3EB] rounded-lg overflow-hidden">
-                  <div className="overflow-x-auto">
+                  <div className="overflow-x-auto" role="region" aria-label="Table" tabIndex={0}>
                     <table className="w-full text-sm">
                       <thead className="bg-[#F8FAFC] border-b border-[#DCE3EB] text-xs text-[#475569]">
                         <tr>
@@ -690,7 +690,7 @@ export const SuperAdminDashboard: React.FC = () => {
                             <tr key={sa.stadiumId} className="hover:bg-[#F8FAFC]">
                               <td className="py-3 px-4">
                                 <p className="font-semibold text-[#0B192C]">{sa.fullName}</p>
-                                <p className="text-xs text-[#64748B]">
+                                <p className="text-xs text-[#5B6B80]">
                                   {[sa.email, sa.phone].filter(Boolean).join(' · ')}
                                 </p>
                               </td>
@@ -776,17 +776,17 @@ export const SuperAdminDashboard: React.FC = () => {
                       <div className="space-y-3 pt-3 border-t border-[#EDF2F7]">
                         <div className="grid grid-cols-3 gap-2 text-xs">
                           <div>
-                            <p className="text-[#64748B]">Districts</p>
+                            <p className="text-[#5B6B80]">Districts</p>
                             <p className="font-mono-num font-bold">
                               {c.districtIds.length}
                             </p>
                           </div>
                           <div>
-                            <p className="text-[#64748B]">Teams</p>
+                            <p className="text-[#5B6B80]">Teams</p>
                             <p className="font-mono-num font-bold">{compTeamCount}</p>
                           </div>
                           <div>
-                            <p className="text-[#64748B]">Matches</p>
+                            <p className="text-[#5B6B80]">Matches</p>
                             <p className="font-mono-num font-bold">{compMatchCount}</p>
                           </div>
                         </div>
@@ -864,7 +864,7 @@ export const SuperAdminDashboard: React.FC = () => {
                       <h3 className="text-base font-display font-bold text-[#0B192C]">
                         {d.name}
                       </h3>
-                      <p className="text-xs text-[#64748B]">{d.region}</p>
+                      <p className="text-xs text-[#5B6B80]">{d.region}</p>
                     </div>
                     <div className="pt-3 border-t border-[#EDF2F7] flex justify-between text-xs text-[#475569] font-mono-num">
                       <span>
@@ -963,7 +963,7 @@ export const SuperAdminDashboard: React.FC = () => {
               <div className="bg-white border border-[#DCE3EB] rounded-lg p-4 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <div className="relative">
-                    <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
+                    <Search className="w-4 h-4 text-[#5B6B80] absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
                       type="search"
                       aria-label="Search the activity log"
@@ -1002,7 +1002,7 @@ export const SuperAdminDashboard: React.FC = () => {
               </div>
 
               <div className="bg-white border border-[#DCE3EB] rounded-lg overflow-hidden">
-                <div className="overflow-x-auto">
+                <div className="overflow-x-auto" role="region" aria-label="Table" tabIndex={0}>
                   <table className="w-full text-sm">
                     <thead className="bg-[#F8FAFC] border-b border-[#DCE3EB] text-xs text-[#475569]">
                       <tr>
@@ -1016,12 +1016,12 @@ export const SuperAdminDashboard: React.FC = () => {
                     <tbody className="divide-y divide-[#EDF2F7]">
                       {pagedLogs.map((l) => (
                         <tr key={l.id} className="hover:bg-[#F8FAFC]">
-                          <td className="py-3 px-4 text-xs font-mono-num text-[#64748B]">
+                          <td className="py-3 px-4 text-xs font-mono-num text-[#5B6B80]">
                             {l.timestamp}
                           </td>
                           <td className="py-3 px-4 text-xs">
                             <p className="font-semibold text-[#0B192C]">{l.actor}</p>
-                            <p className="text-[#64748B]">{l.actorRole}</p>
+                            <p className="text-[#5B6B80]">{l.actorRole}</p>
                           </td>
                           <td className="py-3 px-4 text-xs text-[#334155]">{l.action}</td>
                           <td className="py-3 px-4 text-xs font-medium text-[#0B192C]">
@@ -1061,7 +1061,7 @@ export const SuperAdminDashboard: React.FC = () => {
                   Manage League Managers
                 </button>
               </div>
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto" role="region" aria-label="Table" tabIndex={0}>
                 <table className="w-full text-xs">
                   <thead className="bg-[#F8FAFC] border-b border-[#DCE3EB] text-[#475569]">
                     <tr>
@@ -1096,7 +1096,7 @@ export const SuperAdminDashboard: React.FC = () => {
                   Enforcing HargeisaScore access boundaries across all user groups
                 </p>
               </div>
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto" role="region" aria-label="Table" tabIndex={0}>
                 <table className="w-full text-sm">
                   <thead className="bg-[#F8FAFC] border-b border-[#DCE3EB] text-xs text-[#475569]">
                     <tr>

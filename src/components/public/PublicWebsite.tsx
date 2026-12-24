@@ -309,7 +309,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
                         : 'bg-[#DC2626] border-[#991B1B]'
                     }`}
                   />
-                  <span className="text-[#64748B]">
+                  <span className="text-[#5B6B80]">
                     ({getTeam(c.teamId)?.shortCode} {c.minute}&apos;)
                   </span>
                 </span>
@@ -328,7 +328,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
                 ? ` #${match.manOfTheMatch.jerseyNumber}`
                 : ''}
             </span>
-            <span className="text-[#64748B] shrink-0">
+            <span className="text-[#5B6B80] shrink-0">
               ({getTeam(match.manOfTheMatch.teamId)?.shortCode})
             </span>
           </div>
@@ -728,7 +728,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
                               {group.meta.title}
                             </span>
                             {group.meta.subtitle && (
-                              <span className="text-[11px] font-mono-num text-[#64748B]">
+                              <span className="text-[11px] font-mono-num text-[#5B6B80]">
                                 {group.meta.subtitle}
                               </span>
                             )}
@@ -769,7 +769,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
                               {group.meta.title}
                             </span>
                             {group.meta.subtitle && (
-                              <span className="text-[11px] font-mono-num text-[#64748B]">
+                              <span className="text-[11px] font-mono-num text-[#5B6B80]">
                                 {group.meta.subtitle}
                               </span>
                             )}
@@ -815,7 +815,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
                         className="w-full text-left bg-white border border-[#DCE3EB] rounded-lg p-3.5 flex items-center justify-between gap-3 hover:border-[#0F5132]"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <span className="font-mono-num text-xs font-bold text-[#64748B] w-5">
+                          <span className="font-mono-num text-xs font-bold text-[#5B6B80] w-5">
                             {row.position}
                           </span>
                           <TeamCrest
@@ -826,7 +826,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
                             <p className="text-sm font-semibold text-[#0B192C] truncate">
                               {row.team.name}
                             </p>
-                            <p className="text-xs text-[#64748B] font-mono-num">
+                            <p className="text-xs text-[#5B6B80] font-mono-num">
                               P {row.played} · W {row.won} · D {row.drawn} · L {row.lost} · GD{' '}
                               {row.gd > 0 ? `+${row.gd}` : row.gd}
                             </p>
@@ -836,7 +836,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
                           <span className="font-mono-num text-base font-bold text-[#0F5132]">
                             {row.points}
                           </span>
-                          <p className="text-[10px] text-[#64748B] uppercase">Pts</p>
+                          <p className="text-[10px] text-[#5B6B80] uppercase">Pts</p>
                         </div>
                       </button>
                     ))}
@@ -844,7 +844,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
 
                   {/* Tablet & Desktop Standings Table (>= sm) */}
                   <div className="hidden sm:block bg-white border border-[#DCE3EB] rounded-lg overflow-hidden">
-                    <div className="overflow-x-auto">
+                    <div className="overflow-x-auto" role="region" aria-label="Table" tabIndex={0}>
                       <table className="w-full text-sm">
                         <thead className="bg-[#F8FAFC] border-b border-[#DCE3EB] text-xs text-[#475569]">
                           <tr>
@@ -926,7 +926,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
                           className="px-4 py-3 flex items-center justify-between gap-3"
                         >
                           <div className="flex items-center gap-3 min-w-0">
-                            <span className="font-mono-num text-xs font-bold text-[#64748B] w-4">
+                            <span className="font-mono-num text-xs font-bold text-[#5B6B80] w-4">
                               {idx + 1}.
                             </span>
                             <TeamCrest
@@ -1028,7 +1028,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
                           <p className="text-xs text-[#475569] mt-0.5 truncate">
                             {district?.name} · {team.totalPlayers} registered players
                           </p>
-                          <p className="text-xs text-[#64748B] mt-0.5 truncate">
+                          <p className="text-xs text-[#5B6B80] mt-0.5 truncate">
                             Coach: {team.headCoachName}
                           </p>
                         </div>
@@ -1055,8 +1055,9 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
               </div>
               <div className="w-full sm:w-auto flex flex-wrap items-center gap-3">
                 <div className="relative flex-1 sm:flex-initial">
-                  <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Search className="w-4 h-4 text-[#5B6B80] absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
+                    aria-label="Search teams and coaches"
                     type="text"
                     value={teamSearch}
                     onChange={(e) => setTeamSearch(e.target.value)}
@@ -1065,6 +1066,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
                   />
                 </div>
                 <select
+                  aria-label="Division"
                   value={selectedDivision}
                   onChange={(e) => setSelectedDivision(e.target.value as 'all' | Division)}
                   className="px-3 py-2 min-h-[44px] sm:min-h-0 text-xs bg-white border border-[#DCE3EB] rounded-lg focus:outline-none focus:border-[#0F5132]"
@@ -1077,6 +1079,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
                   ))}
                 </select>
                 <select
+                  aria-label="District"
                   value={teamDistrictFilter}
                   onChange={(e) => setTeamDistrictFilter(e.target.value)}
                   className="px-3 py-2 min-h-[44px] sm:min-h-0 text-xs bg-white border border-[#DCE3EB] rounded-lg focus:outline-none focus:border-[#0F5132]"
@@ -1151,13 +1154,13 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
 
                         <div className="pt-3 border-t border-[#EDF2F7] grid grid-cols-2 gap-3 text-xs">
                           <div>
-                            <p className="text-[#64748B]">Head Coach</p>
+                            <p className="text-[#5B6B80]">Head Coach</p>
                             <p className="font-medium text-[#0B192C] mt-0.5 truncate">
                               {team.headCoachName}
                             </p>
                           </div>
                           <div>
-                            <p className="text-[#64748B]">Total Players</p>
+                            <p className="text-[#5B6B80]">Total Players</p>
                             <p className="font-mono-num font-bold text-[#0F5132] mt-0.5">
                               {team.totalPlayers} Players
                             </p>
@@ -1186,6 +1189,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
 
             <div className="bg-white border border-[#DCE3EB] rounded-lg p-4 grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-3">
               <select
+                aria-label="Round"
                 value={fixtureRoundFilter}
                 onChange={(e) => setFixtureRoundFilter(e.target.value)}
                 className="px-3 py-2 min-h-[44px] sm:min-h-0 text-xs bg-[#F6F8FA] border border-[#DCE3EB] rounded-lg"
@@ -1199,6 +1203,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
               </select>
 
               <select
+                aria-label="Team"
                 value={fixtureTeamFilter}
                 onChange={(e) => setFixtureTeamFilter(e.target.value)}
                 className="px-3 py-2 min-h-[44px] sm:min-h-0 text-xs bg-[#F6F8FA] border border-[#DCE3EB] rounded-lg"
@@ -1212,6 +1217,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
               </select>
 
               <select
+                aria-label="Stadium district"
                 value={fixtureDistrictFilter}
                 onChange={(e) => setFixtureDistrictFilter(e.target.value)}
                 className="px-3 py-2 min-h-[44px] sm:min-h-0 text-xs bg-[#F6F8FA] border border-[#DCE3EB] rounded-lg"
@@ -1225,6 +1231,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
               </select>
 
               <input
+                aria-label="Match date"
                 type="date"
                 value={fixtureDateFilter}
                 onChange={(e) => setFixtureDateFilter(e.target.value)}
@@ -1287,7 +1294,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
                             {group.meta.title}
                           </h2>
                           {group.meta.subtitle && (
-                            <span className="text-xs font-mono-num text-[#64748B]">
+                            <span className="text-xs font-mono-num text-[#5B6B80]">
                               · {group.meta.subtitle}
                             </span>
                           )}
@@ -1335,7 +1342,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
                           {group.meta.title}
                         </h2>
                         {group.meta.subtitle && (
-                          <span className="text-xs font-mono-num text-[#64748B]">
+                          <span className="text-xs font-mono-num text-[#5B6B80]">
                             · {group.meta.subtitle}
                           </span>
                         )}
@@ -1423,7 +1430,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
                                       <p key={g.id} className="flex items-center gap-1.5 text-[#0F5132] font-medium">
                                         <span>{g.playerName}</span>
                                         <FootballIcon className="w-3.5 h-3.5" />
-                                        <span className="font-mono-num text-[11px] text-[#64748B]">
+                                        <span className="font-mono-num text-[11px] text-[#5B6B80]">
                                           {g.minute}&apos;
                                         </span>
                                       </p>
@@ -1442,7 +1449,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
                                           }`}
                                           title={`${c.cardType} Card`}
                                         />
-                                        <span className="font-mono-num text-[11px] text-[#64748B]">
+                                        <span className="font-mono-num text-[11px] text-[#5B6B80]">
                                           {c.minute}&apos;
                                         </span>
                                       </p>
@@ -1453,7 +1460,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
                                       <p key={g.id} className="flex items-center justify-end gap-1.5 text-[#0F5132] font-medium">
                                         <span>{g.playerName}</span>
                                         <FootballIcon className="w-3.5 h-3.5" />
-                                        <span className="font-mono-num text-[11px] text-[#64748B]">
+                                        <span className="font-mono-num text-[11px] text-[#5B6B80]">
                                           {g.minute}&apos;
                                         </span>
                                       </p>
@@ -1475,7 +1482,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
                                           }`}
                                           title={`${c.cardType} Card`}
                                         />
-                                        <span className="font-mono-num text-[11px] text-[#64748B]">
+                                        <span className="font-mono-num text-[11px] text-[#5B6B80]">
                                           {c.minute}&apos;
                                         </span>
                                       </p>
@@ -1504,7 +1511,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
                               </div>
                             )}
 
-                            <div className="flex items-center justify-between text-xs text-[#64748B]">
+                            <div className="flex items-center justify-between text-xs text-[#5B6B80]">
                               <span>
                                 {match.referee ? `Referee: ${match.referee}` : 'Official Match Report'}
                               </span>
@@ -1610,7 +1617,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
                         <p className="font-display font-bold text-sm text-[#0B192C] truncate">
                           {row.team.name}
                         </p>
-                        <p className="text-xs text-[#64748B]">
+                        <p className="text-xs text-[#5B6B80]">
                           {getDistrict(row.team.districtId)?.name}
                         </p>
                       </div>
@@ -1619,28 +1626,28 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
                       <p className="font-mono-num text-lg font-bold text-[#0F5132]">
                         {row.points}
                       </p>
-                      <p className="text-[10px] text-[#64748B] uppercase">Pts</p>
+                      <p className="text-[10px] text-[#5B6B80] uppercase">Pts</p>
                     </div>
                   </div>
                   <div className="grid grid-cols-4 gap-2 pt-2.5 border-t border-[#EDF2F7] text-xs font-mono-num text-center">
                     <div>
-                      <p className="text-[#64748B]">P</p>
+                      <p className="text-[#5B6B80]">P</p>
                       <p className="font-semibold text-[#0B192C]">{row.played}</p>
                     </div>
                     <div>
-                      <p className="text-[#64748B]">W-D-L</p>
+                      <p className="text-[#5B6B80]">W-D-L</p>
                       <p className="font-semibold text-[#0B192C]">
                         {row.won}-{row.drawn}-{row.lost}
                       </p>
                     </div>
                     <div>
-                      <p className="text-[#64748B]">GF:GA</p>
+                      <p className="text-[#5B6B80]">GF:GA</p>
                       <p className="font-semibold text-[#0B192C]">
                         {row.gf}:{row.ga}
                       </p>
                     </div>
                     <div>
-                      <p className="text-[#64748B]">GD</p>
+                      <p className="text-[#5B6B80]">GD</p>
                       <p className="font-semibold text-[#0B192C]">
                         {row.gd > 0 ? `+${row.gd}` : row.gd}
                       </p>
@@ -1652,7 +1659,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
 
             {/* Tablet & Desktop Standings Table (>= md) */}
             <div className="hidden md:block bg-white border border-[#DCE3EB] rounded-lg overflow-hidden">
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto" role="region" aria-label="Table" tabIndex={0}>
                 <table className="w-full text-sm">
                   <thead className="bg-[#0B192C] text-white text-xs">
                     <tr>
@@ -1703,7 +1710,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
                                   </span>
                                 )}
                               </div>
-                              <p className="text-xs text-[#64748B]">
+                              <p className="text-xs text-[#5B6B80]">
                                 {getDistrict(row.team.districtId)?.name}
                               </p>
                             </div>
@@ -1777,7 +1784,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
                       className="py-2.5 flex items-center justify-between gap-3"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <span className="font-mono-num text-xs font-bold text-[#64748B] w-5">
+                        <span className="font-mono-num text-xs font-bold text-[#5B6B80] w-5">
                           {idx + 1}.
                         </span>
                         <TeamCrest
@@ -1857,7 +1864,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
               </div>
 
               {/* Desktop & tablet table */}
-              <div className="hidden sm:block overflow-x-auto">
+              <div className="hidden sm:block overflow-x-auto" role="region" aria-label="Table" tabIndex={0}>
                 <table className="w-full text-sm">
                   <thead className="bg-[#F8FAFC] border-b border-[#DCE3EB] text-xs text-[#475569]">
                     <tr>
@@ -1910,6 +1917,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
                 </p>
               </div>
               <select
+                aria-label="Announcement category"
                 value={announcementCategory}
                 onChange={(e) => setAnnouncementCategory(e.target.value)}
                 className="px-3 py-2 min-h-[44px] sm:min-h-0 text-xs bg-white border border-[#DCE3EB] rounded-lg"
@@ -2062,13 +2070,13 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
 
             <div className="grid grid-cols-2 gap-4 pt-4 border-t border-[#DCE3EB] text-sm">
               <div>
-                <p className="text-xs text-[#64748B]">Head Coach</p>
+                <p className="text-xs text-[#5B6B80]">Head Coach</p>
                 <p className="font-semibold text-[#0B192C] mt-0.5">
                   {selectedTeam.headCoachName}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-[#64748B]">Total Registered Players</p>
+                <p className="text-xs text-[#5B6B80]">Total Registered Players</p>
                 <p className="font-mono-num font-bold text-[#0F5132] mt-0.5 flex items-center gap-1.5">
                   <Users className="w-4 h-4" />
                   {selectedTeam.totalPlayers} Players
@@ -2076,20 +2084,20 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
               </div>
               {selectedTeam.assistantCoachName && (
                 <div>
-                  <p className="text-xs text-[#64748B]">Assistant Coach</p>
+                  <p className="text-xs text-[#5B6B80]">Assistant Coach</p>
                   <p className="font-medium text-[#0B192C] mt-0.5">
                     {selectedTeam.assistantCoachName}
                   </p>
                 </div>
               )}
               <div>
-                <p className="text-xs text-[#64748B]">Division</p>
+                <p className="text-xs text-[#5B6B80]">Division</p>
                 <p className="font-semibold text-[#0F5132] mt-0.5">
                   {selectedTeam.division}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-[#64748B]">District</p>
+                <p className="text-xs text-[#5B6B80]">District</p>
                 <p className="font-medium text-[#0B192C] mt-0.5">
                   {getDistrict(selectedTeam.districtId)?.name}
                 </p>
@@ -2135,7 +2143,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
                     >
                       <div className="flex items-center justify-between">
                         <span className="font-semibold text-[#0B192C]">{group.label}</span>
-                        <span className="font-mono-num text-[11px] text-[#64748B]">
+                        <span className="font-mono-num text-[11px] text-[#5B6B80]">
                           {group.entries.length}
                         </span>
                       </div>
@@ -2330,7 +2338,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
                         )}
                         {side.subs && side.subs.length > 0 && (
                           <div className="pt-2 border-t border-[#EDF2F7] space-y-1">
-                            <p className="text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">
+                            <p className="text-[10px] font-semibold uppercase tracking-wide text-[#5B6B80]">
                               Substitutes
                             </p>
                             <div className="flex flex-wrap gap-1">
@@ -2368,7 +2376,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
                         <span className="inline-flex items-center gap-1.5 font-medium text-[#0B192C]">
                           <span>{g.playerName}</span>
                           <FootballIcon className="w-3.5 h-3.5" />
-                          <span className="text-[#64748B] font-normal">
+                          <span className="text-[#5B6B80] font-normal">
                             · {getTeam(g.teamId)?.name}
                           </span>
                         </span>
@@ -2399,7 +2407,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
                   </h4>
                   <div className="grid grid-cols-2 gap-3 text-xs">
                     <div className="space-y-1.5">
-                      <p className="text-[11px] font-semibold text-[#64748B]">
+                      <p className="text-[11px] font-semibold text-[#5B6B80]">
                         {getTeam(selectedMatch.homeTeamId)?.name}
                       </p>
                       {homeCards.length > 0 ? (
@@ -2419,7 +2427,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
                                   : 'bg-[#DC2626] border-[#991B1B]'
                               }`}
                             />
-                            <span className="font-mono-num text-[#64748B] ml-auto">
+                            <span className="font-mono-num text-[#5B6B80] ml-auto">
                               {c.minute}&apos;
                             </span>
                           </div>
@@ -2429,7 +2437,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
                       )}
                     </div>
                     <div className="space-y-1.5">
-                      <p className="text-[11px] font-semibold text-[#64748B] text-right">
+                      <p className="text-[11px] font-semibold text-[#5B6B80] text-right">
                         {getTeam(selectedMatch.awayTeamId)?.name}
                       </p>
                       {awayCards.length > 0 ? (
@@ -2449,7 +2457,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
                                   : 'bg-[#DC2626] border-[#991B1B]'
                               }`}
                             />
-                            <span className="font-mono-num text-[#64748B]">
+                            <span className="font-mono-num text-[#5B6B80]">
                               {c.minute}&apos;
                             </span>
                           </div>
@@ -2511,7 +2519,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
             <p className="text-sm text-[#334155] leading-relaxed whitespace-pre-line">
               {selectedAnnouncement.content}
             </p>
-            <p className="text-xs text-[#64748B] pt-3 border-t border-[#DCE3EB]">
+            <p className="text-xs text-[#5B6B80] pt-3 border-t border-[#DCE3EB]">
               Issued by: {selectedAnnouncement.authorName}
             </p>
           </div>

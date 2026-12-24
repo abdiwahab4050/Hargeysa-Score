@@ -157,7 +157,7 @@ export const StatCard: React.FC<{
         {value}
       </p>
       {detail && (
-        <p className="mt-1 text-xs text-[#64748B] truncate">{detail}</p>
+        <p className="mt-1 text-xs text-[#5B6B80] truncate">{detail}</p>
       )}
     </Tag>
   );
@@ -413,7 +413,7 @@ export const ToastStack: React.FC<{
             <button
               type="button"
               onClick={() => onDismiss(t.id)}
-              className="text-[#64748B] hover:text-[#0B192C] p-0.5"
+              className="text-[#5B6B80] hover:text-[#0B192C] p-0.5"
               aria-label="Dismiss notification"
             >
               <X className="w-3.5 h-3.5" />

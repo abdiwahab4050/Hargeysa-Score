@@ -515,7 +515,7 @@ export const LeagueManagerDashboard: React.FC = () => {
                     <h2 className="text-sm font-display font-bold text-[#0B192C]">
                       Club Goals & Points Distribution
                     </h2>
-                    <span className="text-xs text-[#64748B]">Top 6 clubs</span>
+                    <span className="text-xs text-[#5B6B80]">Top 6 clubs</span>
                   </div>
                   <BarChart
                     data={overallStandings.slice(0, 6).map((r) => ({
@@ -552,7 +552,7 @@ export const LeagueManagerDashboard: React.FC = () => {
                       <div key={group.meta.dateStr}>
                         <div className="px-4 py-2 bg-[#F8FAFC] flex items-center justify-between text-[11px] font-semibold text-[#0F5132]">
                           <span>{group.meta.title}</span>
-                          <span className="font-mono-num text-[#64748B]">
+                          <span className="font-mono-num text-[#5B6B80]">
                             {group.meta.subtitle}
                           </span>
                         </div>
@@ -617,7 +617,7 @@ export const LeagueManagerDashboard: React.FC = () => {
                         <p className="font-semibold text-[#0B192C] truncate">
                           Notice: {a.title}
                         </p>
-                        <p className="text-[#64748B] mt-0.5">
+                        <p className="text-[#5B6B80] mt-0.5">
                           {a.category} · {a.publishedAt}
                         </p>
                       </div>
@@ -634,8 +634,9 @@ export const LeagueManagerDashboard: React.FC = () => {
               <div className="bg-white border border-[#DCE3EB] rounded-lg p-4 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <div className="relative">
-                    <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
+                    <Search className="w-4 h-4 text-[#5B6B80] absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
+                      aria-label="Search teams and coaches"
                       type="text"
                       value={teamSearch}
                       onChange={(e) => {
@@ -647,6 +648,7 @@ export const LeagueManagerDashboard: React.FC = () => {
                     />
                   </div>
                   <select
+                    aria-label="Division"
                     value={teamDivision}
                     onChange={(e) => {
                       setTeamDivision(e.target.value as 'all' | Division);
@@ -662,6 +664,7 @@ export const LeagueManagerDashboard: React.FC = () => {
                     ))}
                   </select>
                   <select
+                    aria-label="District"
                     value={teamDistrict}
                     onChange={(e) => {
                       setTeamDistrict(e.target.value);
@@ -677,6 +680,7 @@ export const LeagueManagerDashboard: React.FC = () => {
                     ))}
                   </select>
                   <select
+                    aria-label="Registration status"
                     value={teamStatusFilter}
                     onChange={(e) => {
                       setTeamStatusFilter(e.target.value);
@@ -704,7 +708,7 @@ export const LeagueManagerDashboard: React.FC = () => {
               </div>
 
               <div className="bg-white border border-[#DCE3EB] rounded-lg overflow-hidden">
-                <div className="overflow-x-auto">
+                <div className="overflow-x-auto" role="region" aria-label="Table" tabIndex={0}>
                   <table className="w-full text-sm">
                     <thead className="bg-[#F8FAFC] border-b border-[#DCE3EB] text-xs text-[#475569]">
                       <tr>
@@ -748,7 +752,7 @@ export const LeagueManagerDashboard: React.FC = () => {
                             <p className="font-medium text-[#0B192C]">
                               {t.headCoachName}
                             </p>
-                            <p className="text-[#64748B] font-mono-num">
+                            <p className="text-[#5B6B80] font-mono-num">
                               {t.headCoachPhone}
                             </p>
                           </td>
@@ -757,7 +761,7 @@ export const LeagueManagerDashboard: React.FC = () => {
                               {t.totalPlayers}
                             </p>
                             {t.squadNumbers && (
-                              <p className="text-[10px] text-[#64748B] font-mono-num whitespace-nowrap">
+                              <p className="text-[10px] text-[#5B6B80] font-mono-num whitespace-nowrap">
                                 {t.squadNumbers.goalkeepers.length} GK · {t.squadNumbers.defenders.length} DEF · {t.squadNumbers.midfielders.length} MID · {t.squadNumbers.attackers.length} ATT
                               </p>
                             )}
@@ -847,8 +851,9 @@ export const LeagueManagerDashboard: React.FC = () => {
 
               <div className="bg-white border border-[#DCE3EB] rounded-lg p-4 flex flex-wrap items-center justify-between gap-3">
                 <div className="relative">
-                  <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Search className="w-4 h-4 text-[#5B6B80] absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
+                    aria-label="Search coaches"
                     type="text"
                     value={coachSearch}
                     onChange={(e) => setCoachSearch(e.target.value)}
@@ -869,7 +874,7 @@ export const LeagueManagerDashboard: React.FC = () => {
               </div>
 
               <div className="bg-white border border-[#DCE3EB] rounded-lg overflow-hidden">
-                <div className="overflow-x-auto">
+                <div className="overflow-x-auto" role="region" aria-label="Table" tabIndex={0}>
                   <table className="w-full text-sm">
                     <thead className="bg-[#F8FAFC] border-b border-[#DCE3EB] text-xs text-[#475569]">
                       <tr>
@@ -904,7 +909,7 @@ export const LeagueManagerDashboard: React.FC = () => {
                             <td className="py-3 px-4 text-xs font-mono-num text-[#334155]">
                               {c.phone || '—'}
                             </td>
-                            <td className="py-3 px-4 text-xs text-[#64748B]">
+                            <td className="py-3 px-4 text-xs text-[#5B6B80]">
                               {c.email || '—'}
                             </td>
                             <td className="py-3 px-4 text-right">
@@ -1045,7 +1050,7 @@ export const LeagueManagerDashboard: React.FC = () => {
                           {group.matches.length === 1 ? 'match' : 'matches'}
                         </span>
                       </div>
-                      <div className="overflow-x-auto">
+                      <div className="overflow-x-auto" role="region" aria-label="Table" tabIndex={0}>
                         <table className="w-full text-sm">
                           <thead className="bg-[#F8FAFC] border-b border-[#DCE3EB] text-xs text-[#475569]">
                             <tr>
@@ -1176,7 +1181,7 @@ export const LeagueManagerDashboard: React.FC = () => {
                               {getTeam(m.homeTeamId)?.name} vs{' '}
                               {getTeam(m.awayTeamId)?.name}
                             </p>
-                            <p className="text-[#64748B]">
+                            <p className="text-[#5B6B80]">
                               {getStadium(m.stadiumId)?.name}
                             </p>
                           </button>
@@ -1247,7 +1252,7 @@ export const LeagueManagerDashboard: React.FC = () => {
                         {group.meta.title}
                       </h2>
                       {group.meta.subtitle && (
-                        <span className="text-xs font-mono-num text-[#64748B]">
+                        <span className="text-xs font-mono-num text-[#5B6B80]">
                           ({group.meta.subtitle})
                         </span>
                       )}
@@ -1311,7 +1316,7 @@ export const LeagueManagerDashboard: React.FC = () => {
                                   <p key={g.id} className="flex items-center gap-1.5 text-[#0F5132] font-medium">
                                     <span>{g.playerName}</span>
                                     <FootballIcon className="w-3.5 h-3.5" />
-                                    <span className="font-mono-num text-[11px] text-[#64748B]">
+                                    <span className="font-mono-num text-[11px] text-[#5B6B80]">
                                       {g.minute}&apos;
                                     </span>
                                   </p>
@@ -1333,7 +1338,7 @@ export const LeagueManagerDashboard: React.FC = () => {
                                       }`}
                                       title={`${c.cardType} Card`}
                                     />
-                                    <span className="font-mono-num text-[11px] text-[#64748B]">
+                                    <span className="font-mono-num text-[11px] text-[#5B6B80]">
                                       {c.minute}&apos;
                                     </span>
                                   </p>
@@ -1345,7 +1350,7 @@ export const LeagueManagerDashboard: React.FC = () => {
                                   <p key={g.id} className="flex items-center justify-end gap-1.5 text-[#0F5132] font-medium">
                                     <span>{g.playerName}</span>
                                     <FootballIcon className="w-3.5 h-3.5" />
-                                    <span className="font-mono-num text-[11px] text-[#64748B]">
+                                    <span className="font-mono-num text-[11px] text-[#5B6B80]">
                                       {g.minute}&apos;
                                     </span>
                                   </p>
@@ -1367,7 +1372,7 @@ export const LeagueManagerDashboard: React.FC = () => {
                                       }`}
                                       title={`${c.cardType} Card`}
                                     />
-                                    <span className="font-mono-num text-[11px] text-[#64748B]">
+                                    <span className="font-mono-num text-[11px] text-[#5B6B80]">
                                       {c.minute}&apos;
                                     </span>
                                   </p>
@@ -1396,7 +1401,7 @@ export const LeagueManagerDashboard: React.FC = () => {
                           )}
 
                           <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#EDF2F7] text-xs">
-                            <span className="text-[#64748B]">
+                            <span className="text-[#5B6B80]">
                               {getStadium(f.stadiumId)?.name}
                               {f.referee ? ` · Ref: ${f.referee}` : ''}
                             </span>
@@ -1485,8 +1490,9 @@ export const LeagueManagerDashboard: React.FC = () => {
                 <div className="bg-white border border-[#DCE3EB] rounded-lg p-4 flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-2.5">
                     <div className="relative">
-                      <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
+                      <Search className="w-4 h-4 text-[#5B6B80] absolute left-3 top-1/2 -translate-y-1/2" />
                       <input
+                        aria-label="Search scorers"
                         type="text"
                         value={scorerSearch}
                         onChange={(e) => setScorerSearch(e.target.value)}
@@ -1495,6 +1501,7 @@ export const LeagueManagerDashboard: React.FC = () => {
                       />
                     </div>
                     <select
+                      aria-label="Division"
                       value={scorerDivision}
                       onChange={(e) => setScorerDivision(e.target.value as 'all' | Division)}
                       className="px-3 py-2 text-xs border border-[#DCE3EB] rounded-lg bg-[#F6F8FA]"
@@ -1507,6 +1514,7 @@ export const LeagueManagerDashboard: React.FC = () => {
                       ))}
                     </select>
                     <select
+                      aria-label="Team"
                       value={scorerTeamFilter}
                       onChange={(e) => setScorerTeamFilter(e.target.value)}
                       className="px-3 py-2 text-xs border border-[#DCE3EB] rounded-lg bg-[#F6F8FA]"
@@ -1541,7 +1549,7 @@ export const LeagueManagerDashboard: React.FC = () => {
                       />
                     </div>
                   ) : (
-                    <div className="overflow-x-auto">
+                    <div className="overflow-x-auto" role="region" aria-label="Table" tabIndex={0}>
                       <table className="w-full text-sm">
                         <thead className="bg-[#0B192C] text-white text-xs">
                           <tr>
@@ -1617,8 +1625,9 @@ export const LeagueManagerDashboard: React.FC = () => {
               <div className="bg-white border border-[#DCE3EB] rounded-lg p-4 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <div className="relative">
-                    <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
+                    <Search className="w-4 h-4 text-[#5B6B80] absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
+                      aria-label="Search players"
                       type="text"
                       value={discSearch}
                       onChange={(e) => setDiscSearch(e.target.value)}
@@ -1627,6 +1636,7 @@ export const LeagueManagerDashboard: React.FC = () => {
                     />
                   </div>
                   <select
+                    aria-label="Team"
                     value={discTeamFilter}
                     onChange={(e) => setDiscTeamFilter(e.target.value)}
                     className="px-3 py-2 text-xs border border-[#DCE3EB] rounded-lg bg-[#F6F8FA]"
@@ -1649,7 +1659,7 @@ export const LeagueManagerDashboard: React.FC = () => {
               </div>
 
               <div className="bg-white border border-[#DCE3EB] rounded-lg overflow-hidden">
-                <div className="overflow-x-auto">
+                <div className="overflow-x-auto" role="region" aria-label="Table" tabIndex={0}>
                   <table className="w-full text-sm">
                     <thead className="bg-[#F8FAFC] border-b border-[#DCE3EB] text-xs text-[#475569]">
                       <tr>
@@ -1725,7 +1735,7 @@ export const LeagueManagerDashboard: React.FC = () => {
                       <li key={`${p.teamId}-${p.playerName}`} className="py-2.5 flex items-center justify-between gap-3 text-xs">
                         <span>
                           <strong className="text-[#0B192C]">{p.playerName}</strong> · {getTeam(p.teamId)?.name}
-                          <span className="block text-[#64748B]">{p.reason}</span>
+                          <span className="block text-[#5B6B80]">{p.reason}</span>
                         </span>
                         <span className="font-semibold text-[#991B1B] whitespace-nowrap">
                           {p.matchesRemaining} {p.matchesRemaining === 1 ? 'match' : 'matches'} left
@@ -1785,7 +1795,7 @@ export const LeagueManagerDashboard: React.FC = () => {
                 </button>
               </div>
               <div className="bg-white border border-[#DCE3EB] rounded-lg overflow-hidden">
-                <div className="overflow-x-auto">
+                <div className="overflow-x-auto" role="region" aria-label="Table" tabIndex={0}>
                   <table className="w-full text-sm">
                     <thead className="bg-[#0B192C] text-white text-xs">
                       <tr>
@@ -2018,25 +2028,25 @@ export const LeagueManagerDashboard: React.FC = () => {
             </div>
             <div className="grid grid-cols-2 gap-3 pt-3 border-t border-[#DCE3EB] text-xs">
               <div>
-                <p className="text-[#64748B]">Division</p>
+                <p className="text-[#5B6B80]">Division</p>
                 <p className="font-semibold text-[#0F5132]">{viewingTeam.division}</p>
               </div>
               <div>
-                <p className="text-[#64748B]">District</p>
+                <p className="text-[#5B6B80]">District</p>
                 <p className="font-semibold">{getDistrict(viewingTeam.districtId)?.name}</p>
               </div>
               <div>
-                <p className="text-[#64748B]">Total Registered Players</p>
+                <p className="text-[#5B6B80]">Total Registered Players</p>
                 <p className="font-mono-num font-bold text-[#0F5132]">
                   {viewingTeam.totalPlayers} Players
                 </p>
               </div>
               <div>
-                <p className="text-[#64748B]">Head Coach</p>
+                <p className="text-[#5B6B80]">Head Coach</p>
                 <p className="font-semibold">{viewingTeam.headCoachName}</p>
               </div>
               <div>
-                <p className="text-[#64748B]">Coach Phone</p>
+                <p className="text-[#5B6B80]">Coach Phone</p>
                 <p className="font-mono-num">{viewingTeam.headCoachPhone}</p>
               </div>
             </div>
@@ -2080,7 +2090,7 @@ export const LeagueManagerDashboard: React.FC = () => {
                     >
                       <div className="flex items-center justify-between">
                         <span className="font-semibold text-[#0B192C]">{group.label}</span>
-                        <span className="font-mono-num text-[11px] text-[#64748B]">
+                        <span className="font-mono-num text-[11px] text-[#5B6B80]">
                           {group.nums.length}
                         </span>
                       </div>
