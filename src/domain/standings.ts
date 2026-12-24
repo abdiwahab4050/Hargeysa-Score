@@ -130,10 +130,7 @@ export interface TopScorerSummary {
   playerName: string;
   teamId: string;
   teamName: string;
-  shortCode: string;
-  logoPrimary: string;
-  logoSecondary: string;
-  logoUrl?: string;
+  team: Pick<Team, 'name' | 'shortCode' | 'logoPrimary' | 'logoSecondary' | 'logoUrl'>;
   goals: number;
   matchesScored: number;
 }
@@ -176,19 +173,17 @@ export function getTopScorers(
     });
 
   return Array.from(map.values())
-    .map((entry) => {
+    .flatMap((entry) => {
       const team = teams.find((t) => t.id === entry.teamId);
-      return {
+      if (!team) return [];
+      return [{
         playerName: entry.playerName,
-        teamId: entry.teamId,
-        teamName: team?.name || 'Unknown Club',
-        shortCode: team?.shortCode || 'CLB',
-        logoPrimary: team?.logoPrimary || '#0B192C',
-        logoSecondary: team?.logoSecondary || '#FFFFFF',
-        logoUrl: team?.logoUrl,
+        teamId: team.id,
+        teamName: team.name,
+        team,
         goals: entry.goals,
         matchesScored: entry.matchIds.size,
-      };
+      }];
     })
     .sort((a, b) => b.goals - a.goals || a.playerName.localeCompare(b.playerName));
 }

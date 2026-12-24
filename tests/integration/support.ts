@@ -14,14 +14,17 @@ export const visitor = () => createClient(url, process.env.SUPABASE_PUBLISHABLE_
 export const unique = () => crypto.randomUUID().slice(0, 8);
 export const PASSWORD = 'Test-pass-2027';
 
-export async function must<T>(query: PromiseLike<{ data: T; error: { message: string } | null }>): Promise<NonNullable<T>> {
+export async function must<R extends { data: unknown; error: { message: string } | null }>(
+  query: PromiseLike<R>
+): Promise<NonNullable<R['data']>> {
   const { data, error } = await query;
   if (error) throw new Error(error.message);
-  return data as NonNullable<T>;
+  return data as NonNullable<R['data']>;
 }
 
 export interface Account { id: string; email: string; db: SupabaseClient; api: Api }
 export type Api = (method: string, path: string, body?: unknown, headers?: Record<string, string>) =>
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- answers differ per route; tests check them.
   Promise<{ status: number; body: any; headers: Headers }>;
 
 /** Calls the website the way a browser would, with a cookie jar. A new address per caller keeps rate limits apart. */

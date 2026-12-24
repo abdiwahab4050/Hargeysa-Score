@@ -1,18 +1,16 @@
+'use client';
+
 import React, { useMemo, useState } from 'react';
+import Link from 'next/link';
 import {
   Award,
-  Bell,
+  Building2,
   Calendar,
   Download,
-  FileSpreadsheet,
   FileText,
-  Globe,
   LayoutDashboard,
   Lock,
-  LogOut,
   Megaphone,
-  Menu,
-  Printer,
   Search,
   ShieldAlert,
   Sparkles,
@@ -20,45 +18,33 @@ import {
   Trophy,
   UserCheck,
   Users,
-  X,
 } from 'lucide-react';
-import { useRclms } from '../../context/RclmsContext';
+import { BarChart } from '@/components/shared/BarChart';
+import { DashboardShell, useSection, type NavItem } from '@/components/shared/DashboardShell';
+import { NumberField, primaryButton, TextAreaField } from '@/components/shared/form';
+import { ExportButtons, ReportTable } from '@/components/shared/ReportView';
 import {
-  calculateStandings,
-  DIVISIONS,
-  formatSquadEntry,
-  getTopScorers,
-  groupFixturesByDay,
-} from '../../data/rclmsData';
+  ConfirmDialog, EmptyState, FootballIcon, Modal, Pagination, StatCard, StatusBadge, TeamCrest,
+} from '@/components/shared/ui';
+import { useLeague } from '@/context/LeagueContext';
+import { groupFixturesByDay } from '@/domain/dates';
+import { formatScore, isAhead } from '@/domain/matches';
 import {
-  Announcement,
-  CoachRecord,
-  Division,
-  Fixture,
-  Team,
-  TeamStatus,
-} from '../../types/rclms';
+  cardsReport, coachesReport, fixturesReport, playersReport, scorersReport, stadiumsReport, standingsReport,
+  statisticsReport, teamsReport, type Report,
+} from '@/domain/reports';
+import { formatSquadEntry } from '@/domain/squad';
+import { calculateStandings, DIVISIONS, getTopScorers, groupNames } from '@/domain/standings';
+import { activeSuspensions } from '@/domain/suspensions';
+import { api } from '@/lib/api';
+import type {
+  Announcement, CoachRecord, DisciplinaryRecord, Division, Fixture, MatchStatus, SuspensionRules, Team, TeamStatus,
+} from '@/types/league';
+import { downloadFourthRefereeDocx } from '@/utils/matchReportDoc';
 import {
-  BarChartSvg,
-  ConfirmDialog,
-  EmptyState,
-  FootballIcon,
-  Modal,
-  Pagination,
-  StatCard,
-  StatusBadge,
-  TeamCrest,
-} from '../shared/RclmsPrimitives';
-import {
-  AnnouncementFormModal,
-  AutoGenerateFixturesModal,
-  CoachFormModal,
-  DisciplinaryFormModal,
-  FixtureScheduleModal,
-  MatchResultModal,
-  TeamFormModal,
+  AnnouncementFormModal, AutoGenerateFixturesModal, CoachFormModal, DisciplinaryFormModal, FixtureScheduleModal,
+  MatchResultModal, TeamFormModal,
 } from './ManagerModals';
-import { downloadFourthRefereeDocx } from '../../utils/fourthRefereeDoc';
 
 type ManagerTab =
   | 'overview'
@@ -69,10 +55,11 @@ type ManagerTab =
   | 'scorers'
   | 'disciplinary'
   | 'standings'
+  | 'stadiums'
   | 'announcements'
   | 'reports';
 
-const NAV_ITEMS: { id: ManagerTab; label: string; icon: React.FC<{ className?: string }> }[] = [
+const NAV_ITEMS: NavItem<ManagerTab>[] = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
   { id: 'teams', label: 'Teams', icon: Users },
   { id: 'coaches', label: 'Coaches', icon: UserCheck },
@@ -81,50 +68,26 @@ const NAV_ITEMS: { id: ManagerTab; label: string; icon: React.FC<{ className?: s
   { id: 'scorers', label: 'Top Scorers', icon: Award },
   { id: 'disciplinary', label: 'Disciplinary Records', icon: ShieldAlert },
   { id: 'standings', label: 'League Standings', icon: Table2 },
+  { id: 'stadiums', label: 'Stadiums', icon: Building2 },
   { id: 'announcements', label: 'Announcements', icon: Megaphone },
   { id: 'reports', label: 'Reports', icon: FileText },
 ];
 
-type ReportType =
-  | 'Team registrations'
-  | 'Total players per team'
-  | 'Coach information'
-  | 'Fixtures'
-  | 'Match results'
-  | 'League standings'
-  | 'Top scorers'
-  | 'Yellow cards'
-  | 'Red cards'
-  | 'Competition statistics';
+const STATUS_FILTERS: ('all' | MatchStatus)[] = ['all', 'Upcoming', 'Scheduled', 'Live', 'Played', 'Postponed', 'Cancelled'];
+
+const REPORTS = [
+  'Team registrations', 'Total players per team', 'Coach information', 'Fixtures', 'Match results', 'League standings',
+  'Top scorers', 'Yellow cards', 'Red cards', 'Stadium utilisation', 'Competition statistics',
+] as const;
+type ReportType = (typeof REPORTS)[number];
 
 export const LeagueManagerDashboard: React.FC = () => {
   const {
-    authUser,
-    setExperience,
-    logout,
-    activeManagerId,
-    activeCompetitionId,
-    setActiveCompetitionId,
-    managers,
-    competitions,
-    districts,
-    stadiums,
-    teams,
-    coaches,
-    fixtures,
-    disciplinary,
-    suspensionRules,
-    announcements,
-    setTeamStatus,
-    deleteDisciplinary,
-    updateSuspensionRules,
-    publishAnnouncementById,
-    notify,
-  } = useRclms();
+    user, logout, competitions, districts, stadiums, teams, coaches, fixtures, disciplinary, suspensionRules, announcements, notify, act,
+  } = useLeague();
 
-  const [tab, setTab] = useState<ManagerTab>('overview');
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [notifOpen, setNotifOpen] = useState(false);
+  const [tab, setTab] = useSection(NAV_ITEMS);
+  const [competitionId, setCompetitionId] = useState('');
 
   // Filters
   const [teamSearch, setTeamSearch] = useState('');
@@ -137,12 +100,11 @@ export const LeagueManagerDashboard: React.FC = () => {
 
   const [coachSearch, setCoachSearch] = useState('');
   const [fixtureViewMode, setFixtureViewMode] = useState<'table' | 'calendar'>('table');
-  const [fixtureStatusFilter, setFixtureStatusFilter] = useState<
-    'all' | 'Played' | 'Upcoming' | 'Scheduled'
-  >('all');
-  const [resultStatusFilter, setResultStatusFilter] = useState<
-    'all' | 'Played' | 'Upcoming' | 'Scheduled'
-  >('all');
+  const [fixtureStatusFilter, setFixtureStatusFilter] = useState<'all' | MatchStatus>('all');
+  const [resultStatusFilter, setResultStatusFilter] = useState<'all' | MatchStatus>('all');
+  const [standingsGroup, setStandingsGroup] = useState('all');
+  const [coachToRemove, setCoachToRemove] = useState<CoachRecord | null>(null);
+  const [cardToRemove, setCardToRemove] = useState<DisciplinaryRecord | null>(null);
   const [discSearch, setDiscSearch] = useState('');
   const [discTeamFilter, setDiscTeamFilter] = useState('all');
   const [scorerSearch, setScorerSearch] = useState('');
@@ -172,28 +134,17 @@ export const LeagueManagerDashboard: React.FC = () => {
   const [annModalOpen, setAnnModalOpen] = useState(false);
   const [editingAnn, setEditingAnn] = useState<Announcement | null>(null);
 
-  // Suspension rules form
-  const [yellowLimit, setYellowLimit] = useState(suspensionRules.yellowCardThreshold);
-  const [yellowBan, setYellowBan] = useState(
-    suspensionRules.yellowAccumulationBanMatches
-  );
-  const [redBan, setRedBan] = useState(suspensionRules.directRedBanMatches);
-  const [rulesNotes, setRulesNotes] = useState(suspensionRules.notes);
+  // The database only returns the competitions assigned to this account.
+  const currentComp = competitions.find((c) => c.id === competitionId) ?? competitions[0];
 
-  const currentManager =
-    (authUser?.managerId
-      ? managers.find((m) => m.id === authUser.managerId)
-      : undefined) ||
-    managers.find((m) => m.id === activeManagerId) ||
-    managers[0];
-
-  const accessibleCompetitions = competitions.filter((c) =>
-    currentManager.assignedCompetitionIds.includes(c.id)
-  );
-  const currentComp =
-    accessibleCompetitions.find((c) => c.id === activeCompetitionId) ||
-    accessibleCompetitions[0] ||
-    null;
+  const selectCompetition = (id: string) => {
+    setCompetitionId(id);
+    setTeamPage(1);
+    setTeamDistrict('all');
+    setDiscTeamFilter('all');
+    setScorerTeamFilter('all');
+    setStandingsGroup('all');
+  };
 
   const compId = currentComp?.id || '';
 
@@ -201,9 +152,8 @@ export const LeagueManagerDashboard: React.FC = () => {
     () => teams.filter((t) => t.competitionId === compId),
     [teams, compId]
   );
-  const compTeamIds = new Set(compTeams.map((t) => t.id));
   const compCoaches = useMemo(
-    () => coaches.filter((c) => compTeamIds.has(c.teamId)),
+    () => coaches.filter((c) => compTeams.some((t) => t.id === c.teamId)),
     [coaches, compTeams]
   );
   const compFixtures = useMemo(
@@ -222,9 +172,12 @@ export const LeagueManagerDashboard: React.FC = () => {
     [announcements, compId]
   );
   const standings = useMemo(
-    () => calculateStandings(compId, teams, fixtures, standingsDivision),
-    [compId, teams, fixtures, standingsDivision]
+    () => calculateStandings(currentComp, teams, fixtures, standingsDivision, standingsGroup),
+    [currentComp, teams, fixtures, standingsDivision, standingsGroup]
   );
+  const overallStandings = useMemo(() => calculateStandings(currentComp, teams, fixtures), [currentComp, teams, fixtures]);
+  const rules = suspensionRules.find((r) => r.competitionId === compId);
+  const suspensions = useMemo(() => (rules ? activeSuspensions(compDisc, compFixtures, rules) : []), [compDisc, compFixtures, rules]);
   const topScorers = useMemo(
     () => getTopScorers(compId, fixtures, teams, scorerDivision),
     [compId, fixtures, teams, scorerDivision]
@@ -237,6 +190,7 @@ export const LeagueManagerDashboard: React.FC = () => {
   const totalPlayersCount = compTeams.reduce((sum, t) => sum + t.totalPlayers, 0);
   const playedCount = compFixtures.filter((f) => f.status === 'Played').length;
   const upcomingCount = compFixtures.filter((f) => f.status === 'Upcoming').length;
+  const postponedCount = compFixtures.filter((f) => f.status === 'Postponed').length;
   const scheduledCount = compFixtures.filter((f) => f.status === 'Scheduled').length;
   const yellowCount = compDisc.filter((d) => d.cardType === 'Yellow').length;
   const redCount = compDisc.filter((d) => d.cardType === 'Red').length;
@@ -264,19 +218,26 @@ export const LeagueManagerDashboard: React.FC = () => {
     teamPage * pageSize
   );
 
-  const handleExportCsv = (filename: string, rows: string[][]) => {
-    const csv = rows
-      .map((r) => r.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
-      .join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = filename;
-    link.click();
-    URL.revokeObjectURL(url);
-    notify('Excel / CSV exported', `${filename} downloaded.`);
+  const report = (): Report => {
+    const allScorers = () => getTopScorers(compId, fixtures, teams);
+    const lookups = { teams, stadiums };
+    switch (reportType) {
+      case 'Team registrations': return teamsReport(compTeams, districts);
+      case 'Total players per team': return playersReport(compTeams);
+      case 'Coach information': return coachesReport(compCoaches, teams);
+      case 'Fixtures': return fixturesReport(reportType, compFixtures, lookups);
+      case 'Match results': return fixturesReport(reportType, compFixtures.filter((f) => f.status === 'Played'), lookups);
+      case 'League standings': return standingsReport(overallStandings);
+      case 'Top scorers': return scorersReport(allScorers());
+      case 'Yellow cards': return cardsReport('Yellow', compDisc, teams);
+      case 'Red cards': return cardsReport('Red', compDisc, teams);
+      case 'Stadium utilisation': return stadiumsReport(stadiums, districts, compFixtures);
+      case 'Competition statistics': return statisticsReport(compTeams, compFixtures, compDisc);
+    }
   };
+
+  const setTeamStatus = (team: Team, status: TeamStatus) =>
+    act(() => api('PATCH', `/teams/${team.id}/status`, { status }), `Team ${status.toLowerCase()}`, team.name);
 
   const handleDownloadRefereeForm = async (fixture?: Fixture) => {
     if (!currentComp) return;
@@ -311,16 +272,12 @@ export const LeagueManagerDashboard: React.FC = () => {
             No Competition Assigned
           </h1>
           <p className="text-xs text-[#475569] leading-relaxed">
-            Your League Manager account ({currentManager.email}) has not been assigned to a competition yet. Please contact the System Admin to assign your league access.
+            Your League Manager account ({user.email}) has not been assigned to a competition yet. Please contact the System Admin to assign your league access.
           </p>
           <div className="flex items-center justify-center gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setExperience('public')}
-              className="px-4 py-2 text-xs font-medium border border-[#DCE3EB] rounded-lg"
-            >
+            <Link href="/" className="px-4 py-2 text-xs font-medium border border-[#DCE3EB] rounded-lg">
               Public Website
-            </button>
+            </Link>
             <button
               type="button"
               onClick={logout}
@@ -335,186 +292,38 @@ export const LeagueManagerDashboard: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen flex bg-[#F6F8FA] text-[#0B192C]">
-      {/* Mobile Sidebar Backdrop */}
-      {sidebarOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-[#07111E]/50 lg:hidden"
-          onClick={() => setSidebarOpen(false)}
-        />
-      )}
-
-      {/* Sidebar Navigation */}
-      <aside
-        className={`fixed lg:static inset-y-0 left-0 z-50 w-64 bg-[#0B192C] text-white flex flex-col border-r border-[#1D395E] transition-transform duration-200 ${
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
-        }`}
-      >
-        <div className="h-16 px-5 flex items-center justify-between border-b border-[#1D395E]">
-          <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-md bg-[#0F5132] border border-[#198754] inline-flex items-center justify-center">
-              <Trophy className="w-4 h-4 text-white" />
-            </span>
-            <div>
-              <p className="font-display font-bold text-sm leading-none">HargeisaScore</p>
-              <p className="text-[11px] text-[#94A3B8] mt-1">League Manager</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setSidebarOpen(false)}
-            className="lg:hidden p-1 text-[#CBD5E1] hover:text-white"
-            aria-label="Close sidebar"
+    <DashboardShell
+      role="League Manager"
+      icon={Trophy}
+      items={NAV_ITEMS}
+      section={tab}
+      onSection={setTab}
+      context={`League Manager / ${currentComp.name}`}
+      alerts={[
+        { count: pendingTeams.length, text: 'team registration(s) waiting for approval.', urgent: true },
+        { count: upcomingCount + scheduledCount, text: 'match(es) still to be played.' },
+        { count: postponedCount, text: 'postponed match(es) without a new date.' },
+      ]}
+      sidebarTop={
+        <div className="p-4 border-b border-[#1D395E]">
+          <label htmlFor="mgr-comp-select" className="block text-[11px] font-medium text-[#94A3B8] mb-2">
+            Assigned Competition
+          </label>
+          <select
+            id="mgr-comp-select"
+            value={compId}
+            onChange={(e) => selectCompetition(e.target.value)}
+            className="w-full px-2.5 py-2 text-xs font-medium bg-[#132844] text-white border border-[#2C4C78] rounded-lg focus:outline-none focus:border-[#198754]"
           >
-            <X className="w-5 h-5" />
-          </button>
+            {competitions.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name} ({c.season})
+              </option>
+            ))}
+          </select>
         </div>
-
-        {/* Assigned Competition Context */}
-        <div className="p-4 border-b border-[#1D395E] space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-medium text-[#94A3B8]">
-              Assigned Competition
-            </span>
-            <Lock className="w-3 h-3 text-[#A7F3D0]" />
-          </div>
-          {accessibleCompetitions.length > 1 ? (
-            <select
-              id="mgr-comp-select"
-              value={compId}
-              onChange={(e) => setActiveCompetitionId(e.target.value)}
-              className="w-full px-2.5 py-2 text-xs font-medium bg-[#132844] text-white border border-[#2C4C78] rounded-lg focus:outline-none focus:border-[#198754]"
-            >
-              {accessibleCompetitions.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <div className="px-3 py-2.5 rounded-lg bg-[#132844] border border-[#2C4C78]">
-              <p className="text-xs font-semibold text-white truncate">
-                {currentComp.name}
-              </p>
-              <p className="text-[10px] text-[#A7F3D0] mt-0.5">
-                HargeisaScore {currentComp.season} · Exclusive Access
-              </p>
-            </div>
-          )}
-        </div>
-
-        <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active = tab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  setTab(item.id);
-                  setSidebarOpen(false);
-                }}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
-                  active
-                    ? 'bg-[#0F5132] text-white'
-                    : 'text-[#CBD5E1] hover:bg-[#132844] hover:text-white'
-                }`}
-              >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span className="truncate">{item.label}</span>
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className="p-4 border-t border-[#1D395E] space-y-2">
-          <button
-            type="button"
-            onClick={() => setExperience('public')}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-[#132844] hover:bg-[#1D395E] text-xs font-medium text-[#A7F3D0] transition-colors"
-          >
-            <Globe className="w-3.5 h-3.5" />
-            View Public Website
-          </button>
-        </div>
-      </aside>
-
-      {/* Main Content Shell */}
-      <div className="flex-1 flex flex-col min-w-0">
-        {/* Top Header */}
-        <header className="h-16 bg-white border-b border-[#DCE3EB] px-4 sm:px-6 flex items-center justify-between gap-4 sticky top-0 z-20">
-          <div className="flex items-center gap-3 min-w-0">
-            <button
-              type="button"
-              onClick={() => setSidebarOpen(true)}
-              className="lg:hidden p-2 rounded-lg border border-[#DCE3EB] text-[#0B192C]"
-              aria-label="Open menu"
-            >
-              <Menu className="w-4 h-4" />
-            </button>
-            <div className="min-w-0">
-              <p className="text-xs text-[#64748B] truncate">
-                League Manager / {currentComp.name}
-              </p>
-              <h1 className="text-base font-display font-bold text-[#0B192C] truncate">
-                {NAV_ITEMS.find((i) => i.id === tab)?.label}
-              </h1>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3 shrink-0">
-            <div className="hidden sm:flex flex-col text-right">
-              <span className="text-xs font-semibold text-[#0B192C]">
-                {currentManager.fullName}
-              </span>
-              <span className="text-[11px] text-[#64748B] font-mono-num">
-                {currentManager.email}
-              </span>
-            </div>
-
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setNotifOpen((v) => !v)}
-                className="p-2 rounded-lg border border-[#DCE3EB] text-[#334155] hover:bg-[#F8FAFC] relative"
-                aria-label="Pending notifications"
-              >
-                <Bell className="w-4 h-4" />
-                {pendingTeams.length > 0 && (
-                  <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#DC2626] text-white text-[10px] font-mono-num font-bold flex items-center justify-center">
-                    {pendingTeams.length}
-                  </span>
-                )}
-              </button>
-              {notifOpen && (
-                <div className="absolute right-0 mt-2 w-72 bg-white border border-[#DCE3EB] rounded-lg shadow-lg p-3 z-30 space-y-2">
-                  <p className="text-xs font-semibold text-[#0B192C]">
-                    Operational Reminders
-                  </p>
-                  <p className="text-xs text-[#475569]">
-                    {pendingTeams.length} team registration(s) awaiting approval.
-                  </p>
-                  <p className="text-xs text-[#475569]">
-                    {upcomingCount} upcoming and {scheduledCount} scheduled match(es).
-                  </p>
-                </div>
-              )}
-            </div>
-
-            <button
-              type="button"
-              onClick={logout}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-[#0B192C] text-white rounded-lg hover:bg-[#132844] whitespace-nowrap shrink-0"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              Sign Out
-            </button>
-          </div>
-        </header>
-
-        {/* Main Viewport */}
-        <main className="flex-1 p-4 sm:p-6 space-y-6 max-w-7xl w-full mx-auto">
+      }
+    >
           {/* OVERVIEW */}
           {tab === 'overview' && (
             <div className="space-y-6">
@@ -569,8 +378,8 @@ export const LeagueManagerDashboard: React.FC = () => {
                 </div>
               </div>
 
-              {/* 9 Summary Cards */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+              {/* Summary Cards */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-5 gap-3">
                 <StatCard
                   label="Registered Teams"
                   value={compTeams.length}
@@ -615,6 +424,15 @@ export const LeagueManagerDashboard: React.FC = () => {
                   }}
                 />
                 <StatCard
+                  label="Postponed Matches"
+                  value={postponedCount}
+                  accent={postponedCount ? 'amber' : 'default'}
+                  onClick={() => {
+                    setFixtureStatusFilter('Postponed');
+                    setTab('fixtures');
+                  }}
+                />
+                <StatCard
                   label="Yellow Cards"
                   value={yellowCount}
                   accent="amber"
@@ -652,10 +470,7 @@ export const LeagueManagerDashboard: React.FC = () => {
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             <TeamCrest
-                              name={t.name}
-                              shortCode={t.shortCode}
-                              primary={t.logoPrimary}
-                              secondary={t.logoSecondary}
+                              team={t}
                               size="sm"
                             />
                             <div className="min-w-0">
@@ -671,14 +486,14 @@ export const LeagueManagerDashboard: React.FC = () => {
                           <div className="flex items-center gap-1.5 shrink-0">
                             <button
                               type="button"
-                              onClick={() => setTeamStatus(t.id, 'Approved')}
+                              onClick={() => setTeamStatus(t, 'Approved')}
                               className="px-2.5 py-1.5 text-xs font-semibold text-white bg-[#0F5132] hover:bg-[#146C43] rounded"
                             >
                               Approve
                             </button>
                             <button
                               type="button"
-                              onClick={() => setTeamStatus(t.id, 'Rejected')}
+                              onClick={() => setStatusConfirm({ team: t, nextStatus: 'Rejected' })}
                               className="px-2.5 py-1.5 text-xs font-medium text-[#991B1B] bg-[#FEE2E2] hover:bg-[#FCA5A5]/60 rounded"
                             >
                               Reject
@@ -702,8 +517,8 @@ export const LeagueManagerDashboard: React.FC = () => {
                     </h2>
                     <span className="text-xs text-[#64748B]">Top 6 clubs</span>
                   </div>
-                  <BarChartSvg
-                    data={standings.slice(0, 6).map((r) => ({
+                  <BarChart
+                    data={overallStandings.slice(0, 6).map((r) => ({
                       label: r.team.name,
                       value: r.points,
                       secondaryValue: r.gf,
@@ -731,7 +546,7 @@ export const LeagueManagerDashboard: React.FC = () => {
                   </div>
                   <div className="divide-y divide-[#EDF2F7]">
                     {groupFixturesByDay(
-                      compFixtures.filter((f) => f.status !== 'Played').slice(0, 6),
+                      compFixtures.filter(isAhead).slice(0, 6),
                       'asc'
                     ).map((group) => (
                       <div key={group.meta.dateStr}>
@@ -781,7 +596,8 @@ export const LeagueManagerDashboard: React.FC = () => {
                   <div className="divide-y divide-[#EDF2F7]">
                     {compFixtures
                       .filter((f) => f.status === 'Played')
-                      .slice(0, 3)
+                      .slice(-3)
+                      .reverse()
                       .map((m) => (
                         <div
                           key={m.id}
@@ -792,7 +608,7 @@ export const LeagueManagerDashboard: React.FC = () => {
                             {getTeam(m.awayTeamId)?.name}
                           </span>
                           <span className="font-mono-num font-bold text-[#0F5132] shrink-0">
-                            {m.homeScore} - {m.awayScore}
+                            {formatScore(m)}
                           </span>
                         </div>
                       ))}
@@ -912,10 +728,7 @@ export const LeagueManagerDashboard: React.FC = () => {
                               className="flex items-center gap-2.5 text-left hover:underline"
                             >
                               <TeamCrest
-                                name={t.name}
-                                shortCode={t.shortCode}
-                                primary={t.logoPrimary}
-                                secondary={t.logoSecondary}
+                                team={t}
                                 size="xs"
                               />
                               <span className="font-semibold text-[#0B192C]">
@@ -1089,7 +902,7 @@ export const LeagueManagerDashboard: React.FC = () => {
                               {getTeam(c.teamId)?.name}
                             </td>
                             <td className="py-3 px-4 text-xs font-mono-num text-[#334155]">
-                              {c.phone}
+                              {c.phone || '—'}
                             </td>
                             <td className="py-3 px-4 text-xs text-[#64748B]">
                               {c.email || '—'}
@@ -1105,6 +918,15 @@ export const LeagueManagerDashboard: React.FC = () => {
                               >
                                 Edit
                               </button>
+                              {c.role === 'Assistant Coach' && (
+                                <button
+                                  type="button"
+                                  onClick={() => setCoachToRemove(c)}
+                                  className="ml-2 text-xs text-[#DC2626] hover:underline"
+                                >
+                                  Remove
+                                </button>
+                              )}
                             </td>
                           </tr>
                         ))}
@@ -1146,7 +968,7 @@ export const LeagueManagerDashboard: React.FC = () => {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1 p-1 bg-[#F1F5F9] rounded-lg">
-                    {(['all', 'Played', 'Upcoming', 'Scheduled'] as const).map((status) => (
+                    {STATUS_FILTERS.map((status) => (
                       <button
                         key={status}
                         type="button"
@@ -1288,8 +1110,9 @@ export const LeagueManagerDashboard: React.FC = () => {
                                         </button>
                                         <button
                                           type="button"
+                                          disabled={!isAhead(f)}
                                           onClick={() => setResultFixture(f)}
-                                          className="px-2.5 py-1 text-xs font-semibold text-white bg-[#0F5132] hover:bg-[#146C43] rounded"
+                                          className="disabled:opacity-40 disabled:cursor-not-allowed px-2.5 py-1 text-xs font-semibold text-white bg-[#0F5132] hover:bg-[#146C43] rounded"
                                         >
                                           Enter Result
                                         </button>
@@ -1297,7 +1120,7 @@ export const LeagueManagerDashboard: React.FC = () => {
                                     )}
                                     {f.status === 'Played' && (
                                       <span className="font-mono-num text-xs font-bold text-[#0F5132]">
-                                        {f.homeScore} - {f.awayScore}
+                                        {formatScore(f)}
                                       </span>
                                     )}
                                   </div>
@@ -1333,7 +1156,16 @@ export const LeagueManagerDashboard: React.FC = () => {
                       </div>
                       <div className="divide-y divide-[#EDF2F7]">
                         {group.matches.map((m) => (
-                          <div key={m.id} className="p-3.5 space-y-1.5 text-xs">
+                          <button
+                            key={m.id}
+                            type="button"
+                            disabled={m.status === 'Played'}
+                            onClick={() => {
+                              setEditingFixture(m);
+                              setFixtureModalOpen(true);
+                            }}
+                            className="block w-full text-left p-3.5 space-y-1.5 text-xs enabled:hover:bg-[#F8FAFC]"
+                          >
                             <div className="flex items-center justify-between">
                               <span className="font-mono-num font-bold text-[#0F5132]">
                                 {m.kickoffTime}
@@ -1347,7 +1179,7 @@ export const LeagueManagerDashboard: React.FC = () => {
                             <p className="text-[#64748B]">
                               {getStadium(m.stadiumId)?.name}
                             </p>
-                          </div>
+                          </button>
                         ))}
                       </div>
                     </div>
@@ -1366,7 +1198,7 @@ export const LeagueManagerDashboard: React.FC = () => {
                   Confirming a final match score updates public match results, top scorers, and league standings immediately.
                 </p>
                 <div className="flex flex-wrap items-center gap-1 p-1 bg-[#F1F5F9] rounded-lg">
-                  {(['all', 'Played', 'Upcoming', 'Scheduled'] as const).map((status) => (
+                  {STATUS_FILTERS.map((status) => (
                     <button
                       key={status}
                       type="button"
@@ -1464,7 +1296,7 @@ export const LeagueManagerDashboard: React.FC = () => {
                             </span>
                             <span className="font-mono-num text-base font-bold px-3 py-1 rounded bg-[#F6F8FA] border border-[#DCE3EB]">
                               {f.status === 'Played'
-                                ? `${f.homeScore} - ${f.awayScore}`
+                                ? formatScore(f)
                                 : 'vs'}
                             </span>
                             <span className="font-display font-bold text-sm text-[#0B192C] text-right">
@@ -1590,8 +1422,9 @@ export const LeagueManagerDashboard: React.FC = () => {
                               </button>
                               <button
                                 type="button"
+                                disabled={f.status === 'Postponed' || f.status === 'Cancelled'}
                                 onClick={() => setResultFixture(f)}
-                                className="px-3 py-1.5 font-semibold text-white bg-[#0F5132] hover:bg-[#146C43] rounded"
+                                className="disabled:opacity-40 disabled:cursor-not-allowed px-3 py-1.5 font-semibold text-white bg-[#0F5132] hover:bg-[#146C43] rounded"
                               >
                                 {f.status === 'Played' ? 'Edit Result' : 'Record Result'}
                               </button>
@@ -1742,10 +1575,7 @@ export const LeagueManagerDashboard: React.FC = () => {
                                 <td className="py-3 px-4">
                                   <div className="flex items-center gap-2.5">
                                     <TeamCrest
-                                      name={s.teamName}
-                                      shortCode={s.shortCode}
-                                      primary={s.logoPrimary}
-                                      secondary={s.logoSecondary}
+                                      team={s.team}
                                       size="xs"
                                     />
                                     <span className="text-xs font-medium text-[#334155]">
@@ -1779,8 +1609,8 @@ export const LeagueManagerDashboard: React.FC = () => {
                 <StatCard label="Total Red Cards" value={redCount} accent="red" />
                 <StatCard
                   label="Automatic Ban Threshold"
-                  value={`${suspensionRules.yellowCardThreshold} Yellows`}
-                  detail={`${suspensionRules.directRedBanMatches}-match direct red ban`}
+                  value={`${rules?.yellowCardThreshold ?? 3} Yellows`}
+                  detail={`${rules?.directRedBanMatches ?? 2}-match direct red ban`}
                 />
               </div>
 
@@ -1865,7 +1695,7 @@ export const LeagueManagerDashboard: React.FC = () => {
                             <td className="py-3 px-4 text-right">
                               <button
                                 type="button"
-                                onClick={() => deleteDisciplinary(d.id)}
+                                onClick={() => setCardToRemove(d)}
                                 className="text-xs text-[#DC2626] hover:underline"
                               >
                                 Remove
@@ -1878,78 +1708,35 @@ export const LeagueManagerDashboard: React.FC = () => {
                 </div>
               </div>
 
-              {/* Suspension Rules Config */}
-              <div className="bg-white border border-[#DCE3EB] rounded-lg p-5 space-y-4">
-                <h2 className="text-sm font-display font-bold text-[#0B192C]">
-                  Suspension Rules Configuration
-                </h2>
-                <div className="grid sm:grid-cols-3 gap-4">
-                  <div>
-                    <label className="block text-xs font-medium text-[#334155] mb-1">
-                      Yellow Card Accumulation Threshold
-                    </label>
-                    <input
-                      type="number"
-                      min={2}
-                      max={10}
-                      value={yellowLimit}
-                      onChange={(e) => setYellowLimit(Number(e.target.value))}
-                      className="w-full px-3 py-2 text-sm font-mono-num border border-[#DCE3EB] rounded-lg"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-[#334155] mb-1">
-                      Yellow Accumulation Ban (Matches)
-                    </label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={5}
-                      value={yellowBan}
-                      onChange={(e) => setYellowBan(Number(e.target.value))}
-                      className="w-full px-3 py-2 text-sm font-mono-num border border-[#DCE3EB] rounded-lg"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-[#334155] mb-1">
-                      Direct Red Card Ban (Matches)
-                    </label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={10}
-                      value={redBan}
-                      onChange={(e) => setRedBan(Number(e.target.value))}
-                      className="w-full px-3 py-2 text-sm font-mono-num border border-[#DCE3EB] rounded-lg"
-                    />
-                  </div>
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-[#334155] mb-1">
-                    Committee Policy Notes
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={rulesNotes}
-                    onChange={(e) => setRulesNotes(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-[#DCE3EB] rounded-lg"
-                  />
-                </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    updateSuspensionRules({
-                      yellowCardThreshold: yellowLimit,
-                      yellowAccumulationBanMatches: yellowBan,
-                      directRedBanMatches: redBan,
-                      notes: rulesNotes,
-                    })
-                  }
-                  className="px-4 py-2 text-xs font-semibold text-white bg-[#0B192C] hover:bg-[#132844] rounded-lg"
-                >
-                  Save Suspension Policy
-                </button>
+              {compDisc.length === 0 && (
+                <EmptyState title="No cards recorded" description="Yellow and red cards you record appear here and on the public website." />
+              )}
+
+              <div className="bg-white border border-[#DCE3EB] rounded-lg p-5 space-y-3">
+                <h2 className="text-sm font-display font-bold text-[#0B192C]">Suspended Players</h2>
+                <p className="text-xs text-[#475569]">
+                  Worked out from the cards and the policy below. A ban counts down each time the team plays.
+                </p>
+                {suspensions.length === 0 ? (
+                  <p className="text-xs text-[#0F5132] font-medium">Nobody is suspended.</p>
+                ) : (
+                  <ul className="divide-y divide-[#EDF2F7]">
+                    {suspensions.map((p) => (
+                      <li key={`${p.teamId}-${p.playerName}`} className="py-2.5 flex items-center justify-between gap-3 text-xs">
+                        <span>
+                          <strong className="text-[#0B192C]">{p.playerName}</strong> · {getTeam(p.teamId)?.name}
+                          <span className="block text-[#64748B]">{p.reason}</span>
+                        </span>
+                        <span className="font-semibold text-[#991B1B] whitespace-nowrap">
+                          {p.matchesRemaining} {p.matchesRemaining === 1 ? 'match' : 'matches'} left
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
+
+              {rules && <SuspensionRulesForm key={rules.competitionId} rules={rules} />}
             </div>
           )}
 
@@ -1958,6 +1745,21 @@ export const LeagueManagerDashboard: React.FC = () => {
             <div className="space-y-4">
               <div className="bg-white border border-[#DCE3EB] rounded-lg p-4 text-xs text-[#475569] flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2">
+                  {groupNames(compTeams).length > 0 && (
+                    <select
+                      aria-label="Group"
+                      value={standingsGroup}
+                      onChange={(e) => setStandingsGroup(e.target.value)}
+                      className="px-3 py-1.5 border border-[#DCE3EB] rounded-md bg-[#F6F8FA] font-semibold text-[#334155]"
+                    >
+                      <option value="all">All Groups</option>
+                      {groupNames(compTeams).map((g) => (
+                        <option key={g} value={g}>
+                          {g}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                   <span className="font-semibold text-[#0B192C] mr-1">Division:</span>
                   {(['all', ...DIVISIONS] as const).map((div) => (
                     <button
@@ -2008,10 +1810,7 @@ export const LeagueManagerDashboard: React.FC = () => {
                           <td className="py-3 px-4">
                             <div className="flex items-center gap-2.5">
                               <TeamCrest
-                                name={r.team.name}
-                                shortCode={r.team.shortCode}
-                                primary={r.team.logoPrimary}
-                                secondary={r.team.logoSecondary}
+                                team={r.team}
                                 size="xs"
                               />
                               <span className="font-semibold text-[#0B192C]">
@@ -2045,6 +1844,35 @@ export const LeagueManagerDashboard: React.FC = () => {
             </div>
           )}
 
+          {/* STADIUMS (READ ONLY) */}
+          {tab === 'stadiums' && (
+            <div className="space-y-4">
+              <p className="bg-[#EFF6FF] border border-[#BFDBFE] rounded-lg p-4 text-xs text-[#1E3A8A]">
+                Stadiums are managed by the System Admin. Use this list to plan your matches.
+              </p>
+              {stadiums.length === 0 && (
+                <EmptyState title="No stadiums yet" description="The System Admin has not registered a stadium." />
+              )}
+              <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
+                {stadiums.map((s) => (
+                  <div key={s.id} className="bg-white border border-[#DCE3EB] rounded-lg p-5 space-y-2 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <h2 className="text-sm font-display font-bold text-[#0B192C]">{s.name}</h2>
+                      <StatusBadge status={s.status} compact />
+                    </div>
+                    <p className="text-[#475569]">{[getDistrict(s.districtId)?.name, s.location].filter(Boolean).join(' · ')}</p>
+                    <p className="text-[#475569]">
+                      {s.capacity.toLocaleString('en-US')} seats · {s.surface} · {s.floodlights ? 'Floodlights' : 'No floodlights'}
+                    </p>
+                    <p className="font-medium text-[#0F5132]">
+                      {compFixtures.filter((f) => f.stadiumId === s.id && isAhead(f)).length} of your matches still to be played here
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* ANNOUNCEMENTS */}
           {tab === 'announcements' && (
             <div className="space-y-4">
@@ -2064,6 +1892,9 @@ export const LeagueManagerDashboard: React.FC = () => {
                 </button>
               </div>
 
+              {compAnns.length === 0 && (
+                <EmptyState title="No announcements yet" description="Write the first notice for this competition." />
+              )}
               <div className="space-y-3">
                 {compAnns.map((ann) => (
                   <div
@@ -2076,14 +1907,14 @@ export const LeagueManagerDashboard: React.FC = () => {
                           {ann.category}
                         </span>
                         <span>·</span>
-                        <span className="font-mono-num">{ann.publishedAt}</span>
+                        <span className="font-mono-num">{ann.publishedAt || 'Not published'}</span>
                       </div>
                       <StatusBadge status={ann.status} compact />
                     </div>
                     <h3 className="text-base font-display font-bold text-[#0B192C]">
                       {ann.title}
                     </h3>
-                    <p className="text-xs text-[#334155] leading-relaxed">
+                    <p className="text-xs text-[#334155] leading-relaxed whitespace-pre-line">
                       {ann.content}
                     </p>
                     <div className="flex items-center gap-2 pt-2">
@@ -2100,7 +1931,16 @@ export const LeagueManagerDashboard: React.FC = () => {
                       {ann.status === 'Draft' && (
                         <button
                           type="button"
-                          onClick={() => publishAnnouncementById(ann.id)}
+                          onClick={() =>
+                            act(
+                              () =>
+                                api('PUT', `/announcements/${ann.id}`, {
+                                  competitionId: compId, title: ann.title, category: ann.category, content: ann.content, status: 'Published',
+                                }),
+                              'Announcement published',
+                              ann.title
+                            )
+                          }
                           className="px-3 py-1.5 text-xs font-semibold text-white bg-[#0F5132] hover:bg-[#146C43] rounded"
                         >
                           Publish Now
@@ -2117,36 +1957,18 @@ export const LeagueManagerDashboard: React.FC = () => {
           {tab === 'reports' && (
             <div className="space-y-4">
               <div className="bg-white border border-[#DCE3EB] rounded-lg p-4 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  <label className="text-xs font-medium text-[#475569]">
-                    Report Dataset:
-                  </label>
+                <label className="flex items-center gap-2.5 text-xs font-medium text-[#475569]">
+                  Report:
                   <select
                     value={reportType}
                     onChange={(e) => setReportType(e.target.value as ReportType)}
-                    className="px-3 py-2 text-xs font-medium border border-[#DCE3EB] rounded-lg bg-[#F6F8FA]"
+                    className="px-3 py-2 border border-[#DCE3EB] rounded-lg bg-[#F6F8FA]"
                   >
-                    {(
-                      [
-                        'Team registrations',
-                        'Total players per team',
-                        'Coach information',
-                        'Fixtures',
-                        'Match results',
-                        'League standings',
-                        'Top scorers',
-                        'Yellow cards',
-                        'Red cards',
-                        'Competition statistics',
-                      ] as ReportType[]
-                    ).map((r) => (
-                      <option key={r} value={r}>
-                        {r}
-                      </option>
+                    {REPORTS.map((r) => (
+                      <option key={r}>{r}</option>
                     ))}
                   </select>
-                </div>
-
+                </label>
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
@@ -2156,262 +1978,22 @@ export const LeagueManagerDashboard: React.FC = () => {
                     <FileText className="w-3.5 h-3.5 text-[#0F5132]" />
                     4th Referee Form (.docx)
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => window.print()}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium border border-[#DCE3EB] rounded-lg hover:bg-[#F8FAFC]"
-                  >
-                    <Printer className="w-3.5 h-3.5" />
-                    Export PDF
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const rows = standings.map((r) => [
-                        String(r.position),
-                        r.team.name,
-                        String(r.played),
-                        String(r.won),
-                        String(r.drawn),
-                        String(r.lost),
-                        String(r.gd),
-                        String(r.points),
-                      ]);
-                      handleExportCsv(
-                        `hargeisascore-${reportType.toLowerCase().replace(/\s+/g, '-')}.csv`,
-                        [['Pos', 'Team', 'P', 'W', 'D', 'L', 'GD', 'Pts'], ...rows]
-                      );
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#0F5132] hover:bg-[#146C43] rounded-lg"
-                  >
-                    <FileSpreadsheet className="w-3.5 h-3.5" />
-                    Export Excel (CSV)
-                  </button>
+                  <ExportButtons report={report()} scope={`${currentComp.name} ${currentComp.season}`} />
                 </div>
               </div>
-
-              <div className="bg-white border border-[#DCE3EB] rounded-lg p-5 space-y-4">
-                <div className="flex items-center justify-between border-b border-[#EDF2F7] pb-3">
-                  <div>
-                    <h2 className="text-base font-display font-bold text-[#0B192C]">
-                      {reportType} — {currentComp.name}
-                    </h2>
-                    <p className="text-xs text-[#64748B]">
-                      Generated by {currentManager.fullName}
-                    </p>
-                  </div>
-                </div>
-
-                {reportType === 'League standings' && (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-xs">
-                      <thead>
-                        <tr className="border-b border-[#DCE3EB] text-[#475569]">
-                          <th className="py-2 text-left">Pos</th>
-                          <th className="py-2 text-left">Team</th>
-                          <th className="py-2 text-right">P</th>
-                          <th className="py-2 text-right">W</th>
-                          <th className="py-2 text-right">D</th>
-                          <th className="py-2 text-right">L</th>
-                          <th className="py-2 text-right">GD</th>
-                          <th className="py-2 text-right">Pts</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#EDF2F7]">
-                        {standings.map((r) => (
-                          <tr key={r.team.id}>
-                            <td className="py-2 font-mono-num font-bold">{r.position}</td>
-                            <td className="py-2 font-medium">{r.team.name}</td>
-                            <td className="py-2 text-right font-mono-num">{r.played}</td>
-                            <td className="py-2 text-right font-mono-num">{r.won}</td>
-                            <td className="py-2 text-right font-mono-num">{r.drawn}</td>
-                            <td className="py-2 text-right font-mono-num">{r.lost}</td>
-                            <td className="py-2 text-right font-mono-num">{r.gd}</td>
-                            <td className="py-2 text-right font-mono-num font-bold">{r.points}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-
-                {(reportType === 'Team registrations' ||
-                  reportType === 'Total players per team') && (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-xs">
-                      <thead>
-                        <tr className="border-b border-[#DCE3EB] text-[#475569]">
-                          <th className="py-2 text-left">Team</th>
-                          <th className="py-2 text-left">District</th>
-                          <th className="py-2 text-right">Total Players</th>
-                          <th className="py-2 text-left">Status</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#EDF2F7]">
-                        {compTeams.map((t) => (
-                          <tr key={t.id}>
-                            <td className="py-2 font-medium">{t.name}</td>
-                            <td className="py-2">{getDistrict(t.districtId)?.name}</td>
-                            <td className="py-2 text-right font-mono-num font-bold">
-                              {t.totalPlayers}
-                            </td>
-                            <td className="py-2">{t.status}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-
-                {reportType === 'Coach information' && (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-xs">
-                      <thead>
-                        <tr className="border-b border-[#DCE3EB] text-[#475569]">
-                          <th className="py-2 text-left">Coach</th>
-                          <th className="py-2 text-left">Role</th>
-                          <th className="py-2 text-left">Team</th>
-                          <th className="py-2 text-left">Phone</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#EDF2F7]">
-                        {compCoaches.map((c) => (
-                          <tr key={c.id}>
-                            <td className="py-2 font-medium">{c.fullName}</td>
-                            <td className="py-2">{c.role}</td>
-                            <td className="py-2">{getTeam(c.teamId)?.name}</td>
-                            <td className="py-2 font-mono-num">{c.phone}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-
-                {(reportType === 'Fixtures' || reportType === 'Match results') && (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-xs">
-                      <thead>
-                        <tr className="border-b border-[#DCE3EB] text-[#475569]">
-                          <th className="py-2 text-left">Round</th>
-                          <th className="py-2 text-left">Match</th>
-                          <th className="py-2 text-left">Stadium</th>
-                          <th className="py-2 text-left">Date</th>
-                          <th className="py-2 text-right">Score / Status</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#EDF2F7]">
-                        {compFixtures
-                          .filter((f) =>
-                            reportType === 'Match results'
-                              ? f.status === 'Played'
-                              : true
-                          )
-                          .map((f) => (
-                            <tr key={f.id}>
-                              <td className="py-2">{f.round}</td>
-                              <td className="py-2 font-medium">
-                                {getTeam(f.homeTeamId)?.name} vs{' '}
-                                {getTeam(f.awayTeamId)?.name}
-                              </td>
-                              <td className="py-2">{getStadium(f.stadiumId)?.name}</td>
-                              <td className="py-2 font-mono-num">{f.date}</td>
-                              <td className="py-2 text-right font-mono-num font-bold">
-                                {f.status === 'Played'
-                                  ? `${f.homeScore}-${f.awayScore}`
-                                  : f.status}
-                              </td>
-                            </tr>
-                          ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-
-                {reportType === 'Top scorers' && (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-xs">
-                      <thead>
-                        <tr className="border-b border-[#DCE3EB] text-[#475569]">
-                          <th className="py-2 text-left">Player</th>
-                          <th className="py-2 text-left">Club</th>
-                          <th className="py-2 text-right">Goals</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#EDF2F7]">
-                        {topScorers.map((s) => (
-                          <tr key={`${s.playerName}-${s.teamId}`}>
-                            <td className="py-2 font-medium">{s.playerName}</td>
-                            <td className="py-2">{s.teamName}</td>
-                            <td className="py-2 text-right font-mono-num font-bold">
-                              {s.goals}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-
-                {(reportType === 'Yellow cards' || reportType === 'Red cards') && (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-xs">
-                      <thead>
-                        <tr className="border-b border-[#DCE3EB] text-[#475569]">
-                          <th className="py-2 text-left">Player</th>
-                          <th className="py-2 text-left">Team</th>
-                          <th className="py-2 text-right">Minute</th>
-                          <th className="py-2 text-left">Date</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#EDF2F7]">
-                        {compDisc
-                          .filter((d) =>
-                            reportType === 'Yellow cards'
-                              ? d.cardType === 'Yellow'
-                              : d.cardType === 'Red'
-                          )
-                          .map((d) => (
-                            <tr key={d.id}>
-                              <td className="py-2 font-medium">{d.playerName}</td>
-                              <td className="py-2">{getTeam(d.teamId)?.name}</td>
-                              <td className="py-2 text-right font-mono-num">
-                                {d.minute}&apos;
-                              </td>
-                              <td className="py-2 font-mono-num">{d.date}</td>
-                            </tr>
-                          ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-
-                {reportType === 'Competition statistics' && (
-                  <BarChartSvg
-                    data={districts.map((d) => ({
-                      label: d.name,
-                      value: compTeams.filter((t) => t.districtId === d.id).length,
-                      secondaryValue: compFixtures.filter(
-                        (f) => getStadium(f.stadiumId)?.districtId === d.id
-                      ).length,
-                    }))}
-                    primaryLabel="Registered Teams"
-                    secondaryLabel="Scheduled Matches"
-                  />
-                )}
+              <div className="bg-white border border-[#DCE3EB] rounded-lg overflow-hidden">
+                <h2 className="px-4 py-3.5 text-base font-display font-bold text-[#0B192C]">
+                  {reportType}: {currentComp.name}
+                </h2>
+                <ReportTable report={report()} />
               </div>
             </div>
           )}
-        </main>
-      </div>
 
-      {/* Modals */}
-      <TeamFormModal
-        open={teamModalOpen}
-        onClose={() => setTeamModalOpen(false)}
-        editingTeam={editingTeam}
-        competitionId={compId}
-      />
+      {/* Forms */}
+      {teamModalOpen && (
+        <TeamFormModal onClose={() => setTeamModalOpen(false)} editingTeam={editingTeam} competition={currentComp} />
+      )}
 
       <Modal
         open={Boolean(viewingTeam)}
@@ -2424,10 +2006,7 @@ export const LeagueManagerDashboard: React.FC = () => {
           <div className="space-y-4 text-sm">
             <div className="flex items-center gap-3">
               <TeamCrest
-                name={viewingTeam.name}
-                shortCode={viewingTeam.shortCode}
-                primary={viewingTeam.logoPrimary}
-                secondary={viewingTeam.logoSecondary}
+                team={viewingTeam}
                 size="md"
               />
               <div>
@@ -2531,11 +2110,7 @@ export const LeagueManagerDashboard: React.FC = () => {
       <ConfirmDialog
         open={Boolean(statusConfirm)}
         onClose={() => setStatusConfirm(null)}
-        onConfirm={() => {
-          if (statusConfirm) {
-            setTeamStatus(statusConfirm.team.id, statusConfirm.nextStatus);
-          }
-        }}
+        onConfirm={() => (statusConfirm ? setTeamStatus(statusConfirm.team, statusConfirm.nextStatus) : undefined)}
         title={
           statusConfirm?.nextStatus === 'Approved'
             ? 'Approve Team Registration'
@@ -2550,49 +2125,87 @@ export const LeagueManagerDashboard: React.FC = () => {
         tone={statusConfirm?.nextStatus === 'Approved' ? 'green' : 'red'}
       />
 
-      <CoachFormModal
-        open={coachModalOpen}
-        onClose={() => setCoachModalOpen(false)}
-        editingCoach={editingCoach}
-        competitionId={compId}
+      <ConfirmDialog
+        open={Boolean(coachToRemove)}
+        onClose={() => setCoachToRemove(null)}
+        onConfirm={() =>
+          coachToRemove
+            ? act(() => api('DELETE', `/coaches/${coachToRemove.id}`), 'Coach record removed', coachToRemove.fullName)
+            : undefined
+        }
+        title="Remove Coach Record"
+        description={`Remove ${coachToRemove?.fullName ?? ''} from ${getTeam(coachToRemove?.teamId ?? '')?.name ?? 'the team'}? This cannot be undone.`}
+        confirmLabel="Remove"
+        tone="red"
+      />
+      <ConfirmDialog
+        open={Boolean(cardToRemove)}
+        onClose={() => setCardToRemove(null)}
+        onConfirm={() =>
+          cardToRemove ? act(() => api('DELETE', `/cards/${cardToRemove.id}`), 'Card removed', cardToRemove.playerName) : undefined
+        }
+        title="Remove Card"
+        description={`Remove the ${cardToRemove?.cardType.toLowerCase() ?? ''} card of ${cardToRemove?.playerName ?? ''}? A suspension based on it ends too.`}
+        confirmLabel="Remove Card"
+        tone="red"
       />
 
-      <FixtureScheduleModal
-        open={fixtureModalOpen}
-        onClose={() => setFixtureModalOpen(false)}
-        editingFixture={editingFixture}
-        competitionId={compId}
-      />
+      {coachModalOpen && (
+        <CoachFormModal onClose={() => setCoachModalOpen(false)} editingCoach={editingCoach} competitionId={compId} />
+      )}
+      {fixtureModalOpen && (
+        <FixtureScheduleModal onClose={() => setFixtureModalOpen(false)} editingFixture={editingFixture} competition={currentComp} />
+      )}
+      {autoGenOpen && <AutoGenerateFixturesModal onClose={() => setAutoGenOpen(false)} competition={currentComp} />}
+      {resultFixture && <MatchResultModal onClose={() => setResultFixture(null)} fixture={resultFixture} />}
+      {discModalOpen && (
+        <DisciplinaryFormModal
+          onClose={() => {
+            setDiscModalOpen(false);
+            setDefaultDiscMatchId(undefined);
+          }}
+          competitionId={compId}
+          defaultMatchId={defaultDiscMatchId}
+        />
+      )}
+      {annModalOpen && <AnnouncementFormModal onClose={() => setAnnModalOpen(false)} editing={editingAnn} competitionId={compId} />}
+    </DashboardShell>
+  );
+};
 
-      <AutoGenerateFixturesModal
-        open={autoGenOpen}
-        onClose={() => setAutoGenOpen(false)}
-        competitionId={compId}
-      />
+const SuspensionRulesForm: React.FC<{ rules: SuspensionRules }> = ({ rules }) => {
+  const { act } = useLeague();
+  const [draft, setDraft] = useState(rules);
+  const [pending, setPending] = useState(false);
 
-      <MatchResultModal
-        open={Boolean(resultFixture)}
-        onClose={() => setResultFixture(null)}
-        fixture={resultFixture}
-      />
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPending(true);
+    await act(() => api('PUT', `/suspension-rules/${rules.competitionId}`, draft), 'Suspension policy saved');
+    setPending(false);
+  };
 
-      <DisciplinaryFormModal
-        open={discModalOpen}
-        onClose={() => {
-          setDiscModalOpen(false);
-          setDefaultDiscMatchId(undefined);
-        }}
-        competitionId={compId}
-        defaultMatchId={defaultDiscMatchId}
-      />
-
-      <AnnouncementFormModal
-        open={annModalOpen}
-        onClose={() => setAnnModalOpen(false)}
-        editing={editingAnn}
-        competitionId={compId}
-        authorName={currentManager.fullName}
-      />
-    </div>
+  return (
+    <form onSubmit={handleSubmit} className="bg-white border border-[#DCE3EB] rounded-lg p-5 space-y-4">
+      <h2 className="text-sm font-display font-bold text-[#0B192C]">Suspension Policy for This Competition</h2>
+      <div className="grid sm:grid-cols-3 gap-4">
+        <NumberField
+          label="Yellow Cards Before a Ban" min={2} max={10} value={draft.yellowCardThreshold}
+          onChange={(yellowCardThreshold) => setDraft({ ...draft, yellowCardThreshold })}
+        />
+        <NumberField
+          label="Yellow Card Ban (Matches)" min={1} max={5} value={draft.yellowAccumulationBanMatches}
+          onChange={(yellowAccumulationBanMatches) => setDraft({ ...draft, yellowAccumulationBanMatches })}
+        />
+        <NumberField
+          label="Red Card Ban (Matches)" min={1} max={10} value={draft.directRedBanMatches}
+          onChange={(directRedBanMatches) => setDraft({ ...draft, directRedBanMatches })}
+        />
+      </div>
+      <TextAreaField label="Committee Policy Notes" rows={2} maxLength={1000} value={draft.notes} onChange={(notes) => setDraft({ ...draft, notes })} />
+      <button type="submit" disabled={pending} className={primaryButton}>
+        {pending ? 'Saving…' : 'Save Suspension Policy'}
+      </button>
+    </form>
   );
 };

@@ -1,4 +1,9 @@
-import React, { useMemo, useState } from 'react';
+'use client';
+
+import React, { useEffect, useMemo, useState } from 'react';
+import Image from 'next/image';
+import Link from 'next/link';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   ArrowRight,
   Award,
@@ -15,25 +20,13 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { useRclms } from '../../context/RclmsContext';
-import {
-  calculateStandings,
-  DIVISIONS,
-  formatSquadEntry,
-  getMatchDayMeta,
-  getTopScorers,
-  groupFixturesByDay,
-  HARGEISASCORE_IMAGES,
-} from '../../data/rclmsData';
-import { Announcement, Division, Fixture, Team } from '../../types/rclms';
-import {
-  BarChartSvg,
-  EmptyState,
-  FootballIcon,
-  Modal,
-  StatusBadge,
-  TeamCrest,
-} from '../shared/RclmsPrimitives';
+import { getMatchDayMeta, groupFixturesByDay } from '@/domain/dates';
+import { formatScore, isAhead } from '@/domain/matches';
+import { formatSquadEntry } from '@/domain/squad';
+import { calculateStandings, DIVISIONS, getTopScorers, groupNames } from '@/domain/standings';
+import type { Announcement, Division, Fixture, PublicSnapshot, Team } from '@/types/league';
+import { BarChart } from '@/components/shared/BarChart';
+import { EmptyState, FootballIcon, Modal, StatusBadge, TeamCrest } from '@/components/shared/ui';
 
 type PublicPage =
   | 'home'
@@ -54,23 +47,49 @@ const PUBLIC_NAV: { id: PublicPage; label: string }[] = [
   { id: 'announcements', label: 'Announcements' },
 ];
 
-export const PublicWebsite: React.FC<{
-  onOpenLogin: () => void;
-}> = ({ onOpenLogin }) => {
-  const {
-    competitions,
-    districts,
-    stadiums,
-    teams,
-    fixtures,
-    disciplinary,
-    announcements,
-  } = useRclms();
+const REFRESH_MS = 60_000;
 
-  const [page, setPage] = useState<PublicPage>('home');
-  const [hasSelectedLeague, setHasSelectedLeague] = useState(false);
-  const [selectedCompetitionId, setSelectedCompetitionId] = useState<string>('comp-1');
-  const [selectedDivision, setSelectedDivision] = useState<'all' | Division>('all');
+export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
+  const { competitions, districts, stadiums, teams, fixtures, disciplinary, announcements } = data;
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+
+  // The address holds the page, league and division, so links and the Back button work.
+  const page = PUBLIC_NAV.find((item) => `/${item.id}` === pathname)?.id ?? 'home';
+  const league = competitions.find((c) => c.id === params.get('league'));
+  const hasSelectedLeague = Boolean(league) || page !== 'home';
+  const activeComp = league ?? competitions.find((c) => c.status === 'Active') ?? competitions[0];
+  const selectedCompetitionId = activeComp?.id ?? '';
+  const selectedDivision = DIVISIONS.find((d) => d === params.get('division')) ?? 'all';
+
+  const address = (next: { page?: PublicPage; league?: string | null; division?: 'all' | Division }) => {
+    const query = new URLSearchParams();
+    const leagueId = next.league === undefined ? selectedCompetitionId : next.league;
+    const division = next.division ?? selectedDivision;
+    const target = next.page ?? page;
+    if (leagueId) query.set('league', leagueId);
+    if (division !== 'all') query.set('division', division);
+    const search = query.toString();
+    return `${target === 'home' ? '/' : `/${target}`}${search ? `?${search}` : ''}`;
+  };
+  // Every page is already loaded, so moving between them needs no request.
+  const goTo = (next: Parameters<typeof address>[0], scroll = true) => {
+    window.history.pushState(null, '', address(next));
+    if (scroll) window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  const setSelectedDivision = (division: 'all' | Division) =>
+    goTo({ division, ...(hasSelectedLeague ? {} : { league: null }) }, false);
+
+  // Picks up new results and notices while the page stays open.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') router.refresh();
+    }, REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, [router]);
+
+  const [selectedGroup, setSelectedGroup] = useState('all');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Filters
@@ -89,9 +108,6 @@ export const PublicWebsite: React.FC<{
   const [selectedMatch, setSelectedMatch] = useState<Fixture | null>(null);
   const [selectedAnnouncement, setSelectedAnnouncement] =
     useState<Announcement | null>(null);
-
-  const activeComp =
-    competitions.find((c) => c.id === selectedCompetitionId) || competitions[0];
 
   const approvedTeams = useMemo(
     () =>
@@ -129,6 +145,8 @@ export const PublicWebsite: React.FC<{
     [compFixtures]
   );
 
+  const nextFixtures = upcomingFixtures.filter(isAhead);
+
   const playedFixtures = useMemo(
     () =>
       compFixtures
@@ -137,9 +155,11 @@ export const PublicWebsite: React.FC<{
     [compFixtures]
   );
 
+  const groups = groupNames(approvedTeams);
+  const group = page === 'standings' && groups.includes(selectedGroup) ? selectedGroup : 'all';
   const standings = useMemo(
-    () => calculateStandings(selectedCompetitionId, teams, fixtures, selectedDivision),
-    [selectedCompetitionId, teams, fixtures, selectedDivision]
+    () => calculateStandings(activeComp, teams, fixtures, selectedDivision, group),
+    [activeComp, teams, fixtures, selectedDivision, group]
   );
 
   const topScorers = useMemo(
@@ -177,16 +197,11 @@ export const PublicWebsite: React.FC<{
   const getStadium = (id: string) => stadiums.find((s) => s.id === id);
 
   const navigate = (next: PublicPage) => {
-    setHasSelectedLeague(true);
-    setPage(next);
     setMobileMenuOpen(false);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    goTo({ page: next });
   };
 
   const selectLeague = (compId: string) => {
-    setSelectedCompetitionId(compId);
-    setHasSelectedLeague(true);
-    setPage('home');
     setAnnouncementCategory('all');
     setFixtureRoundFilter('all');
     setFixtureTeamFilter('all');
@@ -194,8 +209,14 @@ export const PublicWebsite: React.FC<{
     setFixtureDateFilter('');
     setTeamSearch('');
     setTeamDistrictFilter('all');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    goTo({ league: compId });
   };
+
+  if (!activeComp) {
+    return (
+      <PublicNotice title="No competitions yet" text="Competitions will appear here as soon as the league opens them." />
+    );
+  }
 
   const renderMatchCard = (match: Fixture) => {
     const home = getTeam(match.homeTeamId);
@@ -223,34 +244,28 @@ export const PublicWebsite: React.FC<{
           <div className="flex items-center gap-2.5 min-w-0">
             {home && (
               <TeamCrest
-                name={home.name}
-                shortCode={home.shortCode}
-                primary={home.logoPrimary}
-                secondary={home.logoSecondary}
+                team={home}
                 size="sm"
               />
             )}
-            <span className="text-sm font-display font-semibold text-[#0B192C] truncate">
+            <span className="text-sm font-display font-semibold text-[#0B192C]">
               {home?.name || 'Home Club'}
             </span>
           </div>
 
           <div className="px-2.5 py-1 rounded bg-[#F6F8FA] border border-[#DCE3EB] font-mono-num text-sm font-bold text-[#0B192C] whitespace-nowrap">
             {isPlayed
-              ? `${match.homeScore ?? 0} - ${match.awayScore ?? 0}`
+              ? formatScore(match)
               : 'vs'}
           </div>
 
           <div className="flex items-center justify-end gap-2.5 min-w-0">
-            <span className="text-sm font-display font-semibold text-[#0B192C] truncate text-right">
+            <span className="text-sm font-display font-semibold text-[#0B192C] text-right">
               {away?.name || 'Away Club'}
             </span>
             {away && (
               <TeamCrest
-                name={away.name}
-                shortCode={away.shortCode}
-                primary={away.logoPrimary}
-                secondary={away.logoSecondary}
+                team={away}
                 size="sm"
               />
             )}
@@ -307,7 +322,7 @@ export const PublicWebsite: React.FC<{
           <div className="mt-2 pt-2 border-t border-[#EDF2F7] flex items-center gap-1.5 text-[11px] text-[#92400E]">
             <Award className="w-3.5 h-3.5 text-[#D97706] shrink-0" />
             <span className="font-semibold">MOTM:</span>
-            <span className="font-medium text-[#0B192C] truncate">
+            <span className="font-medium text-[#0B192C]">
               {match.manOfTheMatch.playerName}
               {match.manOfTheMatch.jerseyNumber
                 ? ` #${match.manOfTheMatch.jerseyNumber}`
@@ -373,14 +388,12 @@ export const PublicWebsite: React.FC<{
 
           {/* Zone 3: Single subtle Login link + mobile menu trigger */}
           <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={onOpenLogin}
+            <Link href="/login" prefetch={false}
               className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-lg border border-[#2C4C78] text-[#E2E8F0] hover:text-white hover:border-[#476B9E] hover:bg-[#132844] text-xs font-medium transition-colors whitespace-nowrap shrink-0"
             >
               <LogIn className="w-3.5 h-3.5" />
               Login
-            </button>
+            </Link>
 
             <button
               type="button"
@@ -411,17 +424,12 @@ export const PublicWebsite: React.FC<{
               </button>
             ))}
             <div className="pt-2 mt-2 border-t border-[#1D395E]">
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  onOpenLogin();
-                }}
+              <Link href="/login" prefetch={false}
                 className="w-full text-left px-3.5 min-h-[44px] rounded-lg text-sm font-medium text-[#E2E8F0] hover:bg-[#132844] hover:text-white flex items-center gap-2"
               >
                 <LogIn className="w-4 h-4 text-[#A7F3D0]" />
                 Login
-              </button>
+              </Link>
             </div>
           </div>
         )}
@@ -478,10 +486,7 @@ export const PublicWebsite: React.FC<{
             {hasSelectedLeague && (
               <button
                 type="button"
-                onClick={() => {
-                  setHasSelectedLeague(false);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
+                onClick={() => goTo({ page: 'home', league: null })}
                 className="text-xs font-medium text-[#0F5132] hover:underline whitespace-nowrap ml-1"
               >
                 All Leagues
@@ -564,11 +569,11 @@ export const PublicWebsite: React.FC<{
 
                     <div className="pt-4 border-t border-[#EDF2F7] flex flex-wrap items-center justify-between gap-3">
                       <div className="flex items-center gap-4 text-xs text-[#475569] font-mono-num">
-                        <span>{compClubCount} Clubs</span>
+                        <span>{compClubCount} {compClubCount === 1 ? 'Club' : 'Clubs'}</span>
                         <span>·</span>
-                        <span>{compMatchCount} Matches</span>
+                        <span>{compMatchCount} {compMatchCount === 1 ? 'Match' : 'Matches'}</span>
                         <span>·</span>
-                        <span>{compAnnCount} Notices</span>
+                        <span>{compAnnCount} {compAnnCount === 1 ? 'Notice' : 'Notices'}</span>
                       </div>
                       <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F5132]">
                         Observe League
@@ -615,11 +620,13 @@ export const PublicWebsite: React.FC<{
 
                 <div className="lg:col-span-5">
                   <div className="relative h-56 sm:h-72 lg:h-full min-h-[220px] rounded-xl overflow-hidden border border-[#1D395E] bg-[#0B192C]">
-                    <img
-                      src={HARGEISASCORE_IMAGES.hero}
-                      alt="HargeisaScore evening matchday under stadium floodlights"
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover"
+                    <Image
+                      src="/images/hero-matchday.jpg"
+                      alt="Evening match under stadium floodlights"
+                      fill
+                      priority
+                      sizes="(min-width: 1024px) 40vw, 100vw"
+                      className="object-cover"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-[#07111E]/90 via-[#07111E]/30 to-transparent" />
                     <div className="absolute bottom-4 left-4 right-4 flex items-end justify-between gap-3">
@@ -712,9 +719,9 @@ export const PublicWebsite: React.FC<{
                       Full schedule
                     </button>
                   </div>
-                  {upcomingFixtures.length > 0 ? (
+                  {nextFixtures.length > 0 ? (
                     <div className="space-y-4">
-                      {groupFixturesByDay(upcomingFixtures.slice(0, 6), 'asc').map((group) => (
+                      {groupFixturesByDay(nextFixtures.slice(0, 6), 'asc').map((group) => (
                         <div key={group.meta.dateStr} className="space-y-2.5">
                           <div className="flex items-center justify-between border-b border-[#DCE3EB] pb-1.5">
                             <span className="text-xs font-display font-bold text-[#0F5132]">
@@ -812,10 +819,7 @@ export const PublicWebsite: React.FC<{
                             {row.position}
                           </span>
                           <TeamCrest
-                            name={row.team.name}
-                            shortCode={row.team.shortCode}
-                            primary={row.team.logoPrimary}
-                            secondary={row.team.logoSecondary}
+                            team={row.team}
                             size="xs"
                           />
                           <div className="min-w-0">
@@ -867,10 +871,7 @@ export const PublicWebsite: React.FC<{
                               <td className="py-2.5 px-3">
                                 <div className="flex items-center gap-2.5 min-w-0">
                                   <TeamCrest
-                                    name={row.team.name}
-                                    shortCode={row.team.shortCode}
-                                    primary={row.team.logoPrimary}
-                                    secondary={row.team.logoSecondary}
+                                    team={row.team}
                                     size="xs"
                                   />
                                   <span className="font-medium text-[#0B192C] truncate">
@@ -929,10 +930,7 @@ export const PublicWebsite: React.FC<{
                               {idx + 1}.
                             </span>
                             <TeamCrest
-                              name={scorer.teamName}
-                              shortCode={scorer.shortCode}
-                              primary={scorer.logoPrimary}
-                              secondary={scorer.logoSecondary}
+                              team={scorer.team}
                               size="xs"
                             />
                             <div className="min-w-0">
@@ -1020,10 +1018,7 @@ export const PublicWebsite: React.FC<{
                         className="text-left bg-white border border-[#DCE3EB] rounded-lg p-4 hover:border-[#0F5132] transition-colors flex items-center gap-4"
                       >
                         <TeamCrest
-                          name={team.name}
-                          shortCode={team.shortCode}
-                          primary={team.logoPrimary}
-                          secondary={team.logoSecondary}
+                          team={team}
                           size="md"
                         />
                         <div className="min-w-0 flex-1">
@@ -1136,10 +1131,7 @@ export const PublicWebsite: React.FC<{
                       >
                         <div className="flex items-center gap-3.5">
                           <TeamCrest
-                            name={team.name}
-                            shortCode={team.shortCode}
-                            primary={team.logoPrimary}
-                            secondary={team.logoSecondary}
+                            team={team}
                             size="md"
                           />
                           <div className="min-w-0">
@@ -1375,32 +1367,26 @@ export const PublicWebsite: React.FC<{
                               <div className="flex items-center gap-2.5 min-w-0">
                                 {home && (
                                   <TeamCrest
-                                    name={home.name}
-                                    shortCode={home.shortCode}
-                                    primary={home.logoPrimary}
-                                    secondary={home.logoSecondary}
+                                    team={home}
                                     size="sm"
                                   />
                                 )}
-                                <span className="font-display font-bold text-sm text-[#0B192C] truncate">
+                                <span className="font-display font-bold text-sm text-[#0B192C]">
                                   {home?.name}
                                 </span>
                               </div>
 
                               <div className="px-3 py-1.5 rounded bg-[#0B192C] text-white font-mono-num font-bold text-base">
-                                {match.homeScore} - {match.awayScore}
+                                {formatScore(match)}
                               </div>
 
                               <div className="flex items-center justify-end gap-2.5 min-w-0">
-                                <span className="font-display font-bold text-sm text-[#0B192C] truncate text-right">
+                                <span className="font-display font-bold text-sm text-[#0B192C] text-right">
                                   {away?.name}
                                 </span>
                                 {away && (
                                   <TeamCrest
-                                    name={away.name}
-                                    shortCode={away.shortCode}
-                                    primary={away.logoPrimary}
-                                    secondary={away.logoSecondary}
+                                    team={away}
                                     size="sm"
                                   />
                                 )}
@@ -1572,9 +1558,29 @@ export const PublicWebsite: React.FC<{
               </div>
             </div>
 
+            {groups.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Group">
+                {['all', ...groups].map((name) => (
+                  <button
+                    key={name}
+                    type="button"
+                    aria-pressed={group === name}
+                    onClick={() => setSelectedGroup(name)}
+                    className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
+                      group === name
+                        ? 'bg-[#0B192C] text-white'
+                        : 'bg-white text-[#334155] border border-[#DCE3EB] hover:border-[#0B192C]'
+                    }`}
+                  >
+                    {name === 'all' ? 'All Groups' : name}
+                  </button>
+                ))}
+              </div>
+            )}
+
             {standings.length === 0 ? (
               <EmptyState
-                title={`No clubs in ${selectedDivision} yet`}
+                title={selectedDivision === 'all' ? 'No approved clubs yet' : `No clubs in ${selectedDivision} yet`}
                 description="Switch to All Divisions or another division to view league standings."
                 actionLabel="View All Divisions"
                 onAction={() => setSelectedDivision('all')}
@@ -1597,10 +1603,7 @@ export const PublicWebsite: React.FC<{
                         #{row.position}
                       </span>
                       <TeamCrest
-                        name={row.team.name}
-                        shortCode={row.team.shortCode}
-                        primary={row.team.logoPrimary}
-                        secondary={row.team.logoSecondary}
+                        team={row.team}
                         size="sm"
                       />
                       <div className="min-w-0">
@@ -1679,15 +1682,21 @@ export const PublicWebsite: React.FC<{
                         <td className="py-3 px-4">
                           <div className="flex items-center gap-3">
                             <TeamCrest
-                              name={row.team.name}
-                              shortCode={row.team.shortCode}
-                              primary={row.team.logoPrimary}
-                              secondary={row.team.logoSecondary}
+                              team={row.team}
                               size="xs"
                             />
                             <div>
                               <div className="flex items-center gap-2">
-                                <p className="font-semibold text-[#0B192C]">{row.team.name}</p>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setSelectedTeam(row.team);
+                                  }}
+                                  className="font-semibold text-[#0B192C] text-left hover:underline"
+                                >
+                                  {row.team.name}
+                                </button>
                                 {selectedDivision === 'all' && (
                                   <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#E8F5EE] text-[#0F5132] border border-[#B7DFC8] whitespace-nowrap">
                                     {row.team.division}
@@ -1758,6 +1767,9 @@ export const PublicWebsite: React.FC<{
                 <h2 className="text-base font-display font-bold text-[#0B192C]">
                   Top Goal Scorers
                 </h2>
+                {topScorers.length === 0 && (
+                  <p className="text-xs text-[#475569]">Goal scorers appear after the first confirmed result.</p>
+                )}
                 <div className="divide-y divide-[#EDF2F7]">
                   {topScorers.map((s, idx) => (
                     <div
@@ -1769,10 +1781,7 @@ export const PublicWebsite: React.FC<{
                           {idx + 1}.
                         </span>
                         <TeamCrest
-                          name={s.teamName}
-                          shortCode={s.shortCode}
-                          primary={s.logoPrimary}
-                          secondary={s.logoSecondary}
+                          team={s.team}
                           size="xs"
                         />
                         <div className="min-w-0">
@@ -1796,7 +1805,7 @@ export const PublicWebsite: React.FC<{
                 <h2 className="text-base font-display font-bold text-[#0B192C]">
                   Team Goals Scored vs Conceded
                 </h2>
-                <BarChartSvg
+                <BarChart
                   data={standings.map((r) => ({
                     label: r.team.name,
                     value: r.gf,
@@ -1818,6 +1827,9 @@ export const PublicWebsite: React.FC<{
                 </span>
               </div>
 
+              {compDisciplinary.length === 0 && (
+                <p className="px-5 py-4 text-xs text-[#475569]">No cards recorded in this competition.</p>
+              )}
               {/* Mobile card list */}
               <div className="sm:hidden divide-y divide-[#EDF2F7]">
                 {compDisciplinary.map((rec) => {
@@ -1908,6 +1920,7 @@ export const PublicWebsite: React.FC<{
                 <option value="League Regulations">League Regulations</option>
                 <option value="Registration Deadline">Registration Deadline</option>
                 <option value="Competition Opening">Competition Opening</option>
+                <option value="League Decision">League Decision</option>
                 <option value="Emergency">Emergency</option>
               </select>
             </div>
@@ -1951,7 +1964,7 @@ export const PublicWebsite: React.FC<{
                       <h2 className="text-lg font-display font-bold text-[#0B192C]">
                         {ann.title}
                       </h2>
-                      <p className="text-sm text-[#334155] leading-relaxed">
+                      <p className="text-sm text-[#334155] leading-relaxed whitespace-pre-line">
                         {ann.content}
                       </p>
                     </article>
@@ -2010,13 +2023,11 @@ export const PublicWebsite: React.FC<{
             >
               Announcements
             </button>
-            <button
-              type="button"
-              onClick={onOpenLogin}
+            <Link href="/login" prefetch={false}
               className="text-[#CBD5E1] hover:text-white font-medium py-1"
             >
               Login
-            </button>
+            </Link>
           </div>
         </div>
       </footer>
@@ -2036,10 +2047,7 @@ export const PublicWebsite: React.FC<{
           <div className="space-y-5">
             <div className="flex items-center gap-4">
               <TeamCrest
-                name={selectedTeam.name}
-                shortCode={selectedTeam.shortCode}
-                primary={selectedTeam.logoPrimary}
-                secondary={selectedTeam.logoSecondary}
+                team={selectedTeam}
                 size="lg"
               />
               <div>
@@ -2176,7 +2184,7 @@ export const PublicWebsite: React.FC<{
                         </span>
                         <span className="font-mono-num text-[#475569] shrink-0">
                           {m.status === 'Played'
-                            ? `${m.homeScore}-${m.awayScore}`
+                            ? formatScore(m)
                             : `${m.date} ${m.kickoffTime}`}
                         </span>
                       </div>
@@ -2211,10 +2219,7 @@ export const PublicWebsite: React.FC<{
               <div className="flex items-center gap-2.5 min-w-0">
                 {getTeam(selectedMatch.homeTeamId) && (
                   <TeamCrest
-                    name={getTeam(selectedMatch.homeTeamId)!.name}
-                    shortCode={getTeam(selectedMatch.homeTeamId)!.shortCode}
-                    primary={getTeam(selectedMatch.homeTeamId)!.logoPrimary}
-                    secondary={getTeam(selectedMatch.homeTeamId)!.logoSecondary}
+                    team={getTeam(selectedMatch.homeTeamId)!}
                     size="md"
                   />
                 )}
@@ -2226,7 +2231,7 @@ export const PublicWebsite: React.FC<{
               <div className="text-center shrink-0">
                 <p className="font-mono-num text-2xl font-bold text-[#0B192C]">
                   {selectedMatch.status === 'Played'
-                    ? `${selectedMatch.homeScore} - ${selectedMatch.awayScore}`
+                    ? formatScore(selectedMatch)
                     : 'vs'}
                 </p>
                 <div className="mt-1">
@@ -2240,10 +2245,7 @@ export const PublicWebsite: React.FC<{
                 </span>
                 {getTeam(selectedMatch.awayTeamId) && (
                   <TeamCrest
-                    name={getTeam(selectedMatch.awayTeamId)!.name}
-                    shortCode={getTeam(selectedMatch.awayTeamId)!.shortCode}
-                    primary={getTeam(selectedMatch.awayTeamId)!.logoPrimary}
-                    secondary={getTeam(selectedMatch.awayTeamId)!.logoSecondary}
+                    team={getTeam(selectedMatch.awayTeamId)!}
                     size="md"
                   />
                 )}
@@ -2506,7 +2508,7 @@ export const PublicWebsite: React.FC<{
       >
         {selectedAnnouncement && (
           <div className="space-y-4">
-            <p className="text-sm text-[#334155] leading-relaxed">
+            <p className="text-sm text-[#334155] leading-relaxed whitespace-pre-line">
               {selectedAnnouncement.content}
             </p>
             <p className="text-xs text-[#64748B] pt-3 border-t border-[#DCE3EB]">
@@ -2518,3 +2520,15 @@ export const PublicWebsite: React.FC<{
     </div>
   );
 };
+
+/** A full page for when there is nothing to show yet. */
+export const PublicNotice: React.FC<{ title: string; text: string }> = ({ title, text }) => (
+  <main className="min-h-screen flex items-center justify-center p-6 bg-[#0B192C] text-white text-center">
+    <div className="max-w-md space-y-3">
+      <Trophy className="w-8 h-8 mx-auto text-[#10B981]" />
+      <p className="font-display font-semibold">HargeisaScore</p>
+      <h1 className="text-2xl font-display font-bold">{title}</h1>
+      <p className="text-sm text-[#CBD5E1]">{text}</p>
+    </div>
+  </main>
+);

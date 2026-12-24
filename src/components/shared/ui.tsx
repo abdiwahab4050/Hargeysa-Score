@@ -1,4 +1,6 @@
-import React, { useEffect } from 'react';
+'use client';
+
+import React, { useEffect, useId, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -8,6 +10,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
+import type { Team } from '@/types/league';
 
 export const FootballIcon: React.FC<{ className?: string }> = ({
   className = 'w-3.5 h-3.5',
@@ -33,12 +36,10 @@ export const FootballIcon: React.FC<{ className?: string }> = ({
 );
 
 export const TeamCrest: React.FC<{
-  name: string;
-  shortCode: string;
-  primary: string;
-  secondary: string;
+  team: Pick<Team, 'name' | 'shortCode' | 'logoPrimary' | 'logoSecondary' | 'logoUrl'>;
   size?: 'xs' | 'sm' | 'md' | 'lg';
-}> = ({ name, shortCode, primary, secondary, size = 'sm' }) => {
+}> = ({ team, size = 'sm' }) => {
+  const { name, shortCode, logoPrimary: primary, logoSecondary: secondary, logoUrl } = team;
   const dims =
     size === 'xs'
       ? 'w-6 h-6 text-[8px]'
@@ -48,8 +49,15 @@ export const TeamCrest: React.FC<{
       ? 'w-11 h-11 text-xs'
       : 'w-14 h-14 text-sm';
 
+  if (logoUrl) {
+    // Logos are small files on the storage server, so Next.js image resizing adds nothing here.
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={logoUrl} alt={`${name} logo`} title={name} className={`${dims} shrink-0 object-contain`} />;
+  }
+
   return (
     <div
+      role="img"
       className={`${dims} relative inline-flex items-center justify-center shrink-0 select-none`}
       title={name}
       aria-label={`${name} crest`}
@@ -163,33 +171,66 @@ export const Modal: React.FC<{
   maxWidth?: string;
   children: React.ReactNode;
 }> = ({ open, onClose, title, subtitle, maxWidth = 'max-w-xl', children }) => {
+  const titleId = useId();
+  const panel = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  });
+
   useEffect(() => {
     if (!open) return;
+    const opener = document.activeElement as HTMLElement | null;
+    panel.current?.focus();
+    document.body.style.overflow = 'hidden';
     const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      // A dialog opened on top of this one handles its own keys.
+      const dialogs = document.querySelectorAll('[role="dialog"]');
+      if (dialogs[dialogs.length - 1] !== panel.current) return;
+      if (e.key === 'Escape') close.current();
+      if (e.key !== 'Tab' || !panel.current) return;
+      const items = [...panel.current.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea')]
+        .filter((el) => !el.hasAttribute('disabled') && el.offsetParent !== null);
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === panel.current)) {
+        e.preventDefault();
+        last?.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first?.focus();
+      }
     };
     window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [open, onClose]);
+    return () => {
+      window.removeEventListener('keydown', handler);
+      if (document.querySelectorAll('[role="dialog"]').length <= 1) document.body.style.overflow = '';
+      opener?.focus();
+    };
+  }, [open]);
 
   if (!open) return null;
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#07111E]/60 backdrop-blur-[1px]"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="modal-title"
-      onClick={onClose}
+      onMouseDown={(e) => {
+        // A click outside closes details, but never throws away a half-filled form.
+        if (e.target === e.currentTarget && !panel.current?.querySelector('form')) onClose();
+      }}
     >
       <div
-        className={`w-full ${maxWidth} bg-white border border-[#DCE3EB] rounded-xl shadow-xl max-h-[90vh] flex flex-col overflow-hidden`}
-        onClick={(e) => e.stopPropagation()}
+        ref={panel}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className={`w-full ${maxWidth} bg-white border border-[#DCE3EB] rounded-xl shadow-xl max-h-[90vh] flex flex-col overflow-hidden focus:outline-none`}
       >
         <div className="flex items-start justify-between gap-4 px-6 py-4 border-b border-[#DCE3EB] bg-[#F8FAFC]">
           <div className="min-w-0">
             <h2
-              id="modal-title"
+              id={titleId}
               className="text-base font-display font-bold text-[#0B192C] truncate"
             >
               {title}
@@ -216,7 +257,8 @@ export const Modal: React.FC<{
 export const ConfirmDialog: React.FC<{
   open: boolean;
   onClose: () => void;
-  onConfirm: () => void;
+  /** Return false to keep the dialog open. */
+  onConfirm: () => void | Promise<boolean | void>;
   title: string;
   description: string;
   confirmLabel?: string;
@@ -230,6 +272,13 @@ export const ConfirmDialog: React.FC<{
   confirmLabel = 'Confirm',
   tone = 'green',
 }) => {
+  const [pending, setPending] = useState(false);
+  const confirm = async () => {
+    setPending(true);
+    const done = await onConfirm();
+    setPending(false);
+    if (done !== false) onClose();
+  };
   const btnCls =
     tone === 'red'
       ? 'bg-[#DC2626] hover:bg-[#B91C1C] text-white'
@@ -250,13 +299,11 @@ export const ConfirmDialog: React.FC<{
         </button>
         <button
           type="button"
-          onClick={() => {
-            onConfirm();
-            onClose();
-          }}
-          className={`px-4 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${btnCls}`}
+          disabled={pending}
+          onClick={confirm}
+          className={`px-4 py-2 text-xs font-semibold rounded-lg transition-colors disabled:opacity-60 whitespace-nowrap shrink-0 ${btnCls}`}
         >
-          {confirmLabel}
+          {pending ? 'Please wait…' : confirmLabel}
         </button>
       </div>
     </Modal>
@@ -322,82 +369,6 @@ export const EmptyState: React.FC<{
   </div>
 );
 
-export const BarChartSvg: React.FC<{
-  data: { label: string; value: number; secondaryValue?: number; hint?: string }[];
-  primaryColor?: string;
-  secondaryColor?: string;
-  primaryLabel?: string;
-  secondaryLabel?: string;
-}> = ({
-  data,
-  primaryColor = '#0F5132',
-  secondaryColor = '#0B192C',
-  primaryLabel = 'Primary',
-  secondaryLabel,
-}) => {
-  const max = Math.max(
-    1,
-    ...data.map((d) => Math.max(d.value, d.secondaryValue || 0))
-  );
-
-  return (
-    <div className="space-y-3">
-      {secondaryLabel && (
-        <div className="flex items-center gap-4 text-xs text-[#475569]">
-          <span className="inline-flex items-center gap-1.5">
-            <span
-              className="w-2.5 h-2.5 rounded-xs inline-block"
-              style={{ backgroundColor: primaryColor }}
-            />
-            {primaryLabel}
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span
-              className="w-2.5 h-2.5 rounded-xs inline-block"
-              style={{ backgroundColor: secondaryColor }}
-            />
-            {secondaryLabel}
-          </span>
-        </div>
-      )}
-      <div className="space-y-2.5">
-        {data.map((item) => (
-          <div key={item.label} className="space-y-1">
-            <div className="flex items-center justify-between text-xs gap-2">
-              <span className="font-medium text-[#0B192C] truncate">{item.label}</span>
-              <span className="font-mono-num text-[#475569] shrink-0">
-                {item.value}
-                {typeof item.secondaryValue === 'number' ? ` / ${item.secondaryValue}` : ''}
-                {item.hint ? ` · ${item.hint}` : ''}
-              </span>
-            </div>
-            <div className="h-2.5 bg-[#EDF2F7] rounded-sm overflow-hidden flex flex-col gap-0.5">
-              <div
-                className="h-full rounded-sm transition-all duration-300"
-                style={{
-                  width: `${Math.max(4, (item.value / max) * 100)}%`,
-                  backgroundColor: primaryColor,
-                }}
-              />
-            </div>
-            {typeof item.secondaryValue === 'number' && (
-              <div className="h-1.5 bg-[#EDF2F7] rounded-sm overflow-hidden">
-                <div
-                  className="h-full rounded-sm transition-all duration-300"
-                  style={{
-                    width: `${Math.max(4, (item.secondaryValue / max) * 100)}%`,
-                    backgroundColor: secondaryColor,
-                  }}
-                />
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-};
-
 export const ToastStack: React.FC<{
   toasts: { id: string; title: string; detail?: string; tone: 'success' | 'warning' | 'error' | 'info' }[];
   onDismiss: (id: string) => void;
@@ -405,7 +376,7 @@ export const ToastStack: React.FC<{
   if (toasts.length === 0) return null;
   return (
     <div
-      className="fixed bottom-14 right-4 z-50 flex flex-col gap-2 w-80 max-w-[calc(100vw-2rem)] no-print"
+      className="fixed bottom-14 right-4 z-[60] flex flex-col gap-2 w-80 max-w-[calc(100vw-2rem)] no-print"
       aria-live="polite"
     >
       {toasts.map((t) => {
@@ -429,6 +400,7 @@ export const ToastStack: React.FC<{
         return (
           <div
             key={t.id}
+            role={t.tone === 'error' ? 'alert' : undefined}
             className="bg-white border border-[#DCE3EB] rounded-lg shadow-lg p-3.5 flex items-start gap-3"
           >
             <Icon className={`w-4 h-4 mt-0.5 shrink-0 ${iconCls}`} />

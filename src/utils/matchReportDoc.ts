@@ -12,7 +12,7 @@ import {
   TextRun,
   WidthType,
 } from 'docx';
-import { DisciplinaryRecord, Fixture, Stadium, Team } from '../types/rclms';
+import { DisciplinaryRecord, Fixture, Stadium, Team } from '@/types/league';
 
 const NAVY = '0B192C';
 const GREEN = '0F5132';
