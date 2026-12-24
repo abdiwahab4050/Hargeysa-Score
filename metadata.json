@@ -1,0 +1,8 @@
+{
+  "name": "Ramadan Cup League Management System (RCLMS)",
+  "description": "Unified football competition platform covering the Super Administrator Dashboard, League Manager Dashboard, and Public League Website for the Ramadan Cup.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
