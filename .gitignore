@@ -1,8 +1,16 @@
 node_modules/
+.next/
+next-env.d.ts
 build/
 dist/
 coverage/
+test-results/
+playwright-report/
+*.tsbuildinfo
 .DS_Store
 *.log
 .env*
 !.env.example
+.credentials/
+supabase/.branches/
+supabase/.temp/
