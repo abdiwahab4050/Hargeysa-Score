@@ -6,7 +6,7 @@ const SIZES = { phone: { width: 390, height: 844 }, tablet: { width: 820, height
 const PAGES = {
   public: ['/', '/teams', '/fixtures', '/results', '/standings', '/statistics', '/announcements', '/login', '/reset-password'],
   system_admin: ['overview', 'managers', 'competitions', 'districts', 'stadiums', 'reports', 'roles', 'logs', 'settings'].map((s) => `/admin?section=${s}`),
-  league_manager: ['overview', 'teams', 'coaches', 'fixtures', 'results', 'scorers', 'disciplinary', 'standings', 'stadiums', 'announcements', 'reports'].map((s) => `/manager?section=${s}`),
+  league_manager: ['overview', 'teams', 'coaches', 'fixtures', 'results', 'scorers', 'disciplinary', 'standings', 'announcements', 'reports'].map((s) => `/manager?section=${s}`),
 };
 
 async function checkScreens(page: Page, paths: string[]) {

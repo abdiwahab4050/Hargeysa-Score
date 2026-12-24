@@ -58,6 +58,9 @@ test('an admin sets up a league and its manager runs it', async ({ page, browser
     await signIn(page, managerEmail, PASSWORD);
     await expect(page).toHaveURL(/\/manager/);
     await openSection(page, 'Teams');
+    // Only the System Admin manages stadiums.
+    await expect(page.getByRole('button', { name: 'Teams', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Stadiums', exact: true })).toHaveCount(0);
     for (const [i, name] of [names.home, names.away].entries()) {
       await openForm('+ Add Team');
       await form(page).getByLabel('Team Name').fill(name);
