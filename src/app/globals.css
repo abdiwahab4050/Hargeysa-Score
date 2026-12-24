@@ -1,32 +1,18 @@
 @import "tailwindcss";
 
 @layer base {
-  :root {
-    --rclms-navy-950: #07111e;
-    --rclms-navy-900: #0b192c;
-    --rclms-navy-800: #132844;
-    --rclms-navy-700: #1d395e;
-    --rclms-green-900: #0a3622;
-    --rclms-green-800: #0f5132;
-    --rclms-green-700: #146c43;
-    --rclms-green-600: #198754;
-    --rclms-green-100: #e8f5ee;
-    --rclms-canvas: #f6f8fa;
-    --rclms-surface: #ffffff;
-    --rclms-border: #dce3eb;
-  }
 
   html {
-    font-family: "DM Sans", system-ui, -apple-system, sans-serif;
+    font-family: var(--font-body), system-ui, -apple-system, sans-serif;
     scroll-behavior: smooth;
   }
 
   h1, h2, h3, h4, .font-display {
-    font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+    font-family: var(--font-display), system-ui, -apple-system, sans-serif;
   }
 
   .font-mono-num {
-    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    font-family: var(--font-mono-num), ui-monospace, SFMono-Regular, monospace;
     font-variant-numeric: tabular-nums;
   }
 

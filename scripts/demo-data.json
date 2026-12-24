@@ -1,0 +1,1437 @@
+{
+ "note": "Sample records for development and demonstrations. Dates are day offsets from the day the seed runs. No passwords are stored here.",
+ "districts": [
+  {
+   "id": "dist-1",
+   "name": "Maxamed Mooge District",
+   "code": "MMD",
+   "region": "Southern Zone"
+  },
+  {
+   "id": "dist-2",
+   "name": "Xawaadle District",
+   "code": "XWD",
+   "region": "Central Zone"
+  },
+  {
+   "id": "dist-3",
+   "name": "Dhalinta District",
+   "code": "DHL",
+   "region": "Northern Zone"
+  },
+  {
+   "id": "dist-4",
+   "name": "Guryo-Samo District",
+   "code": "GUR",
+   "region": "Eastern Zone"
+  }
+ ],
+ "stadiums": [
+  {
+   "id": "std-1",
+   "name": "Maxamed Mooge Stadium",
+   "districtId": "dist-1",
+   "location": "Maxamed Mooge Avenue, Hargeisa",
+   "capacity": 18500,
+   "surface": "Hybrid Grass",
+   "floodlights": true,
+   "status": "Operational",
+   "contact": {
+    "fullName": "Tariq Al-Mansoor",
+    "email": "tariq.mansoor@stadiums.hargeisascore.org",
+    "phone": "+252 63 540 1120",
+    "status": "Active"
+   }
+  },
+  {
+   "id": "std-2",
+   "name": "Xawaadle Stadium",
+   "districtId": "dist-2",
+   "location": "Xawaadle Main Road, Hargeisa",
+   "capacity": 9400,
+   "surface": "FIFA Pro Turf",
+   "floodlights": true,
+   "status": "Operational",
+   "contact": {
+    "fullName": "Hassan Farah Warsame",
+    "email": "hassan.warsame@stadiums.hargeisascore.org",
+    "phone": "+252 63 540 2294",
+    "status": "Active"
+   }
+  },
+  {
+   "id": "std-3",
+   "name": "Dhalinta Stadium",
+   "districtId": "dist-3",
+   "location": "Dhalinta Youth Boulevard, Hargeisa",
+   "capacity": 11400,
+   "surface": "Natural Turf",
+   "floodlights": true,
+   "status": "Operational",
+   "contact": {
+    "fullName": "Yusuf Ibrahim Duale",
+    "email": "yusuf.duale@stadiums.hargeisascore.org",
+    "phone": "+252 63 540 3381",
+    "status": "Active"
+   }
+  },
+  {
+   "id": "std-4",
+   "name": "Guryo-Samo Stadium",
+   "districtId": "dist-4",
+   "location": "Guryo-Samo Sports Complex, Hargeisa",
+   "capacity": 7800,
+   "surface": "FIFA Pro Turf",
+   "floodlights": true,
+   "status": "Operational",
+   "contact": {
+    "fullName": "Nadia Omar Shire",
+    "email": "nadia.shire@stadiums.hargeisascore.org",
+    "phone": "+252 63 540 4419",
+    "status": "Active"
+   }
+  }
+ ],
+ "competitions": [
+  {
+   "id": "comp-1",
+   "name": "Maxamed Mooge Stadium",
+   "season": "2027",
+   "format": "Group + Knockout",
+   "districtIds": [
+    "dist-1",
+    "dist-2",
+    "dist-3",
+    "dist-4"
+   ],
+   "status": "Active",
+   "description": "HargeisaScore 2027 championship hosted at Maxamed Mooge Stadium, bringing together approved district clubs under evening floodlights.",
+   "startDay": -14,
+   "endDay": 16
+  },
+  {
+   "id": "comp-2",
+   "name": "Xawaadle Stadium",
+   "season": "2027",
+   "format": "Round-Robin",
+   "districtIds": [
+    "dist-1",
+    "dist-2"
+   ],
+   "status": "Active",
+   "description": "HargeisaScore 2027 single-table round-robin league contested at Xawaadle Stadium.",
+   "startDay": -10,
+   "endDay": 18
+  },
+  {
+   "id": "comp-3",
+   "name": "Dhalinta Stadium",
+   "season": "2027",
+   "format": "Knockout",
+   "districtIds": [
+    "dist-3",
+    "dist-4"
+   ],
+   "status": "Registration Open",
+   "description": "HargeisaScore 2027 knockout tournament contested at Dhalinta Stadium.",
+   "startDay": -4,
+   "endDay": 20
+  },
+  {
+   "id": "comp-4",
+   "name": "Guryo-Samo Stadium",
+   "season": "2027",
+   "format": "Group + Knockout",
+   "districtIds": [
+    "dist-1",
+    "dist-4"
+   ],
+   "status": "Active",
+   "description": "HargeisaScore 2027 regional league hosted at Guryo-Samo Stadium across eastern and central clubs.",
+   "startDay": -6,
+   "endDay": 22
+  }
+ ],
+ "managers": [
+  {
+   "id": "mgr-1",
+   "fullName": "Abdirahman Warsame Ali",
+   "email": "a.warsame@hargeisascore.org",
+   "phone": "+252 63 580 1012",
+   "districtIds": [
+    "dist-1"
+   ],
+   "competitionIds": [
+    "comp-1"
+   ]
+  },
+  {
+   "id": "mgr-2",
+   "fullName": "Khadija Mohamed Nur",
+   "email": "k.nur@hargeisascore.org",
+   "phone": "+252 63 580 2045",
+   "districtIds": [
+    "dist-2"
+   ],
+   "competitionIds": [
+    "comp-2"
+   ]
+  },
+  {
+   "id": "mgr-3",
+   "fullName": "Ismail Abdullahi Gedi",
+   "email": "i.gedi@hargeisascore.org",
+   "phone": "+252 63 580 3099",
+   "districtIds": [
+    "dist-3"
+   ],
+   "competitionIds": [
+    "comp-3"
+   ]
+  },
+  {
+   "id": "mgr-4",
+   "fullName": "Fadumo Hassan Farah",
+   "email": "f.farah@hargeisascore.org",
+   "phone": "+252 63 580 4120",
+   "districtIds": [
+    "dist-4"
+   ],
+   "competitionIds": [
+    "comp-4"
+   ]
+  }
+ ],
+ "teams": [
+  {
+   "id": "team-1",
+   "name": "Al-Hilal Crescent FC",
+   "shortCode": "HIL",
+   "logoPrimary": "#0F5132",
+   "logoSecondary": "#FFFFFF",
+   "districtId": "dist-1",
+   "competitionId": "comp-1",
+   "division": "Division 1",
+   "headCoachName": "Mahmoud Hassan Jama",
+   "headCoachPhone": "+252 63 411 8801",
+   "assistantCoachName": "Faysal Abdi Omar",
+   "totalPlayers": 24,
+   "status": "Approved",
+   "registrationDay": -20,
+   "squad": {
+    "goalkeepers": [
+     "1",
+     "13",
+     "25"
+    ],
+    "defenders": [
+     "2",
+     "3",
+     "4",
+     "5",
+     "12",
+     "15",
+     "21",
+     "22"
+    ],
+    "midfielders": [
+     "6",
+     "8",
+     "10",
+     "14",
+     "16",
+     "18",
+     "20",
+     "23"
+    ],
+    "attackers": [
+     "7",
+     "9",
+     "11",
+     "17",
+     "19"
+    ]
+   }
+  },
+  {
+   "id": "team-2",
+   "name": "Xawaadle Falcons",
+   "shortCode": "XWF",
+   "logoPrimary": "#0B192C",
+   "logoSecondary": "#D97706",
+   "districtId": "dist-2",
+   "competitionId": "comp-1",
+   "division": "Division 1",
+   "headCoachName": "Suleiman Farah Adan",
+   "headCoachPhone": "+252 63 411 8802",
+   "assistantCoachName": "Liban Muse Egal",
+   "totalPlayers": 23,
+   "status": "Approved",
+   "registrationDay": -19,
+   "squad": {
+    "goalkeepers": [
+     "1",
+     "12",
+     "24"
+    ],
+    "defenders": [
+     "2",
+     "3",
+     "4",
+     "5",
+     "13",
+     "16",
+     "22"
+    ],
+    "midfielders": [
+     "6",
+     "8",
+     "10",
+     "14",
+     "17",
+     "18",
+     "20",
+     "23"
+    ],
+    "attackers": [
+     "7",
+     "9",
+     "11",
+     "15",
+     "19"
+    ]
+   }
+  },
+  {
+   "id": "team-3",
+   "name": "Dhalinta United",
+   "shortCode": "DHU",
+   "logoPrimary": "#1D395E",
+   "logoSecondary": "#38BDF8",
+   "districtId": "dist-3",
+   "competitionId": "comp-1",
+   "division": "Division 2",
+   "headCoachName": "Cabdiqani Yusuf Barre",
+   "headCoachPhone": "+252 63 411 8803",
+   "assistantCoachName": "Kamaal Hassan",
+   "totalPlayers": 25,
+   "status": "Approved",
+   "registrationDay": -18,
+   "squad": {
+    "goalkeepers": [
+     "1",
+     "13",
+     "26"
+    ],
+    "defenders": [
+     "2",
+     "3",
+     "4",
+     "5",
+     "12",
+     "15",
+     "21",
+     "24"
+    ],
+    "midfielders": [
+     "6",
+     "8",
+     "10",
+     "14",
+     "16",
+     "18",
+     "20",
+     "22",
+     "23"
+    ],
+    "attackers": [
+     "7",
+     "9",
+     "11",
+     "17",
+     "19"
+    ]
+   }
+  },
+  {
+   "id": "team-4",
+   "name": "Guryo-Samo Athletic",
+   "shortCode": "GSA",
+   "logoPrimary": "#146C43",
+   "logoSecondary": "#FACC15",
+   "districtId": "dist-4",
+   "competitionId": "comp-1",
+   "division": "Division 2",
+   "headCoachName": "Dahir Mohamed Elmi",
+   "headCoachPhone": "+252 63 411 8804",
+   "totalPlayers": 22,
+   "status": "Approved",
+   "registrationDay": -17,
+   "squad": {
+    "goalkeepers": [
+     "1",
+     "12"
+    ],
+    "defenders": [
+     "2",
+     "3",
+     "4",
+     "5",
+     "13",
+     "15",
+     "22"
+    ],
+    "midfielders": [
+     "6",
+     "8",
+     "10",
+     "14",
+     "16",
+     "18",
+     "20",
+     "21"
+    ],
+    "attackers": [
+     "7",
+     "9",
+     "11",
+     "17",
+     "19"
+    ]
+   }
+  },
+  {
+   "id": "team-5",
+   "name": "Maxamed Mooge Rovers",
+   "shortCode": "MMR",
+   "logoPrimary": "#991B1B",
+   "logoSecondary": "#FFFFFF",
+   "districtId": "dist-1",
+   "competitionId": "comp-1",
+   "division": "Division 3",
+   "headCoachName": "Bashir Ahmed Geedi",
+   "headCoachPhone": "+252 63 411 8805",
+   "assistantCoachName": "Nuh Abdi",
+   "totalPlayers": 21,
+   "status": "Approved",
+   "registrationDay": -16,
+   "squad": {
+    "goalkeepers": [
+     "1",
+     "13"
+    ],
+    "defenders": [
+     "2",
+     "3",
+     "4",
+     "5",
+     "12",
+     "15",
+     "20"
+    ],
+    "midfielders": [
+     "6",
+     "8",
+     "10",
+     "14",
+     "16",
+     "18",
+     "21"
+    ],
+    "attackers": [
+     "7",
+     "9",
+     "11",
+     "17",
+     "19"
+    ]
+   }
+  },
+  {
+   "id": "team-6",
+   "name": "Medina Stars SC",
+   "shortCode": "MED",
+   "logoPrimary": "#0F172A",
+   "logoSecondary": "#198754",
+   "districtId": "dist-2",
+   "competitionId": "comp-1",
+   "division": "Division 3",
+   "headCoachName": "Fuad Osman Hirsi",
+   "headCoachPhone": "+252 63 411 8806",
+   "totalPlayers": 24,
+   "status": "Approved",
+   "registrationDay": -15,
+   "squad": {
+    "goalkeepers": [
+     "1",
+     "12",
+     "24"
+    ],
+    "defenders": [
+     "2",
+     "3",
+     "4",
+     "5",
+     "13",
+     "15",
+     "21",
+     "22"
+    ],
+    "midfielders": [
+     "6",
+     "8",
+     "10",
+     "14",
+     "16",
+     "18",
+     "20",
+     "23"
+    ],
+    "attackers": [
+     "7",
+     "9",
+     "11",
+     "17",
+     "19"
+    ]
+   }
+  },
+  {
+   "id": "team-7",
+   "name": "East Ridge Wanderers",
+   "shortCode": "ERW",
+   "logoPrimary": "#1E3A8A",
+   "logoSecondary": "#E2E8F0",
+   "districtId": "dist-3",
+   "competitionId": "comp-1",
+   "division": "Division 2",
+   "headCoachName": "Zakariye Ali Salad",
+   "headCoachPhone": "+252 63 411 8807",
+   "totalPlayers": 20,
+   "status": "Pending",
+   "registrationDay": -4,
+   "squad": {
+    "goalkeepers": [
+     "1",
+     "12"
+    ],
+    "defenders": [
+     "2",
+     "3",
+     "4",
+     "5",
+     "13",
+     "15",
+     "20"
+    ],
+    "midfielders": [
+     "6",
+     "8",
+     "10",
+     "14",
+     "16",
+     "18"
+    ],
+    "attackers": [
+     "7",
+     "9",
+     "11",
+     "17",
+     "19"
+    ]
+   }
+  },
+  {
+   "id": "team-8",
+   "name": "Green Valley Youth",
+   "shortCode": "GVY",
+   "logoPrimary": "#065F46",
+   "logoSecondary": "#A7F3D0",
+   "districtId": "dist-4",
+   "competitionId": "comp-1",
+   "division": "Division 3",
+   "headCoachName": "Mukhtar Warsame",
+   "headCoachPhone": "+252 63 411 8808",
+   "totalPlayers": 19,
+   "status": "Pending",
+   "registrationDay": -3,
+   "squad": {
+    "goalkeepers": [
+     "1",
+     "12"
+    ],
+    "defenders": [
+     "2",
+     "3",
+     "4",
+     "5",
+     "13",
+     "15"
+    ],
+    "midfielders": [
+     "6",
+     "8",
+     "10",
+     "14",
+     "16",
+     "18"
+    ],
+    "attackers": [
+     "7",
+     "9",
+     "11",
+     "17",
+     "19"
+    ]
+   }
+  },
+  {
+   "id": "team-9",
+   "name": "Civic Center FC",
+   "shortCode": "CIV",
+   "logoPrimary": "#334155",
+   "logoSecondary": "#F8FAFC",
+   "districtId": "dist-1",
+   "competitionId": "comp-2",
+   "division": "Division 1",
+   "headCoachName": "Sharif Hassan Nur",
+   "headCoachPhone": "+252 63 411 8809",
+   "totalPlayers": 22,
+   "status": "Approved",
+   "registrationDay": -14,
+   "squad": {
+    "goalkeepers": [
+     "1",
+     "12"
+    ],
+    "defenders": [
+     "2",
+     "3",
+     "4",
+     "5",
+     "13",
+     "15",
+     "22"
+    ],
+    "midfielders": [
+     "6",
+     "8",
+     "10",
+     "14",
+     "16",
+     "18",
+     "20",
+     "21"
+    ],
+    "attackers": [
+     "7",
+     "9",
+     "11",
+     "17",
+     "19"
+    ]
+   }
+  },
+  {
+   "id": "team-10",
+   "name": "North Gate United",
+   "shortCode": "NGU",
+   "logoPrimary": "#14532D",
+   "logoSecondary": "#FDE047",
+   "districtId": "dist-2",
+   "competitionId": "comp-2",
+   "division": "Division 1",
+   "headCoachName": "Ilyas Omar Mire",
+   "headCoachPhone": "+252 63 411 8810",
+   "totalPlayers": 23,
+   "status": "Approved",
+   "registrationDay": -13,
+   "squad": {
+    "goalkeepers": [
+     "1",
+     "12",
+     "24"
+    ],
+    "defenders": [
+     "2",
+     "3",
+     "4",
+     "5",
+     "13",
+     "15",
+     "22"
+    ],
+    "midfielders": [
+     "6",
+     "8",
+     "10",
+     "14",
+     "16",
+     "18",
+     "20",
+     "23"
+    ],
+    "attackers": [
+     "7",
+     "9",
+     "11",
+     "17",
+     "19"
+    ]
+   }
+  },
+  {
+   "id": "team-11",
+   "name": "Jigjiga Yar Warriors",
+   "shortCode": "JYW",
+   "logoPrimary": "#0F5132",
+   "logoSecondary": "#FDE047",
+   "districtId": "dist-3",
+   "competitionId": "comp-3",
+   "division": "Division 1",
+   "headCoachName": "Maxamed Cali Qalinle",
+   "headCoachPhone": "+252 63 411 8811",
+   "totalPlayers": 21,
+   "status": "Approved",
+   "registrationDay": -10,
+   "squad": {
+    "goalkeepers": [
+     "1",
+     "13"
+    ],
+    "defenders": [
+     "2",
+     "3",
+     "4",
+     "5",
+     "12",
+     "15",
+     "20"
+    ],
+    "midfielders": [
+     "6",
+     "8",
+     "10",
+     "14",
+     "16",
+     "18",
+     "21"
+    ],
+    "attackers": [
+     "7",
+     "9",
+     "11",
+     "17",
+     "19"
+    ]
+   }
+  },
+  {
+   "id": "team-12",
+   "name": "26 June Athletic",
+   "shortCode": "J26",
+   "logoPrimary": "#0B192C",
+   "logoSecondary": "#38BDF8",
+   "districtId": "dist-3",
+   "competitionId": "comp-3",
+   "division": "Division 2",
+   "headCoachName": "Cabdiraxmaan Cilmi",
+   "headCoachPhone": "+252 63 411 8812",
+   "totalPlayers": 22,
+   "status": "Approved",
+   "registrationDay": -9,
+   "squad": {
+    "goalkeepers": [
+     "1",
+     "12"
+    ],
+    "defenders": [
+     "2",
+     "3",
+     "4",
+     "5",
+     "13",
+     "15",
+     "22"
+    ],
+    "midfielders": [
+     "6",
+     "8",
+     "10",
+     "14",
+     "16",
+     "18",
+     "20",
+     "21"
+    ],
+    "attackers": [
+     "7",
+     "9",
+     "11",
+     "17",
+     "19"
+    ]
+   }
+  },
+  {
+   "id": "team-13",
+   "name": "Guryo-Samo Stars",
+   "shortCode": "GSS",
+   "logoPrimary": "#146C43",
+   "logoSecondary": "#FFFFFF",
+   "districtId": "dist-4",
+   "competitionId": "comp-4",
+   "division": "Division 1",
+   "headCoachName": "Axmed Xasan Boobe",
+   "headCoachPhone": "+252 63 411 8813",
+   "totalPlayers": 24,
+   "status": "Approved",
+   "registrationDay": -10,
+   "squad": {
+    "goalkeepers": [
+     "1",
+     "12",
+     "24"
+    ],
+    "defenders": [
+     "2",
+     "3",
+     "4",
+     "5",
+     "13",
+     "15",
+     "21",
+     "22"
+    ],
+    "midfielders": [
+     "6",
+     "8",
+     "10",
+     "14",
+     "16",
+     "18",
+     "20",
+     "23"
+    ],
+    "attackers": [
+     "7",
+     "9",
+     "11",
+     "17",
+     "19"
+    ]
+   }
+  },
+  {
+   "id": "team-14",
+   "name": "Ibrahim Kodbur FC",
+   "shortCode": "KOD",
+   "logoPrimary": "#1E293B",
+   "logoSecondary": "#10B981",
+   "districtId": "dist-1",
+   "competitionId": "comp-4",
+   "division": "Division 1",
+   "headCoachName": "Siciid Cabdi Xirsi",
+   "headCoachPhone": "+252 63 411 8814",
+   "totalPlayers": 23,
+   "status": "Approved",
+   "registrationDay": -9,
+   "squad": {
+    "goalkeepers": [
+     "1",
+     "12",
+     "24"
+    ],
+    "defenders": [
+     "2",
+     "3",
+     "4",
+     "5",
+     "13",
+     "15",
+     "22"
+    ],
+    "midfielders": [
+     "6",
+     "8",
+     "10",
+     "14",
+     "16",
+     "18",
+     "20",
+     "23"
+    ],
+    "attackers": [
+     "7",
+     "9",
+     "11",
+     "17",
+     "19"
+    ]
+   }
+  }
+ ],
+ "fixtures": [
+  {
+   "id": "fix-1",
+   "competitionId": "comp-1",
+   "round": "Matchday 1",
+   "formatStage": "Group Stage",
+   "homeTeamId": "team-1",
+   "awayTeamId": "team-2",
+   "stadiumId": "std-1",
+   "kickoffTime": "20:30",
+   "status": "Played",
+   "referee": "Mustafe Ahmed Rooble",
+   "homeScore": 2,
+   "awayScore": 1,
+   "matchNotes": "High-tempo opener under full floodlights; 14,200 spectators recorded.",
+   "day": -5,
+   "goalScorers": [
+    {
+     "playerName": "Yassin Omar",
+     "teamId": "team-1",
+     "minute": 23
+    },
+    {
+     "playerName": "Abdikadir Muse",
+     "teamId": "team-2",
+     "minute": 54
+    },
+    {
+     "playerName": "Yassin Omar",
+     "teamId": "team-1",
+     "minute": 81
+    }
+   ],
+   "motm": {
+    "playerName": "Yassin Omar",
+    "teamId": "team-1",
+    "jerseyNumber": "9"
+   },
+   "stage": "Group Stage"
+  },
+  {
+   "id": "fix-2",
+   "competitionId": "comp-1",
+   "round": "Matchday 1",
+   "formatStage": "Group Stage",
+   "homeTeamId": "team-3",
+   "awayTeamId": "team-4",
+   "stadiumId": "std-1",
+   "kickoffTime": "21:00",
+   "status": "Played",
+   "referee": "Cumar Cabdi Warsame",
+   "homeScore": 1,
+   "awayScore": 1,
+   "matchNotes": "Balanced tactical contest on natural turf.",
+   "day": -4,
+   "goalScorers": [
+    {
+     "playerName": "Hamza Duale",
+     "teamId": "team-3",
+     "minute": 38
+    },
+    {
+     "playerName": "Saacid Elmi",
+     "teamId": "team-4",
+     "minute": 76
+    }
+   ],
+   "motm": {
+    "playerName": "Saacid Elmi",
+    "teamId": "team-4",
+    "jerseyNumber": "10"
+   },
+   "stage": "Group Stage"
+  },
+  {
+   "id": "fix-3",
+   "competitionId": "comp-1",
+   "round": "Matchday 1",
+   "formatStage": "Group Stage",
+   "homeTeamId": "team-5",
+   "awayTeamId": "team-6",
+   "stadiumId": "std-1",
+   "kickoffTime": "20:30",
+   "status": "Played",
+   "referee": "Khaalid Xasan Cilmi",
+   "homeScore": 0,
+   "awayScore": 3,
+   "matchNotes": "Clinical away display by Medina Stars SC.",
+   "day": -3,
+   "goalScorers": [
+    {
+     "playerName": "Ismail Hirsi",
+     "teamId": "team-6",
+     "minute": 14
+    },
+    {
+     "playerName": "Abdirizak Barre",
+     "teamId": "team-6",
+     "minute": 42
+    },
+    {
+     "playerName": "Ismail Hirsi",
+     "teamId": "team-6",
+     "minute": 68
+    }
+   ],
+   "motm": {
+    "playerName": "Ismail Hirsi",
+    "teamId": "team-6",
+    "jerseyNumber": "11"
+   },
+   "stage": "Group Stage"
+  },
+  {
+   "id": "fix-4",
+   "competitionId": "comp-1",
+   "round": "Matchday 2",
+   "formatStage": "Group Stage",
+   "homeTeamId": "team-2",
+   "awayTeamId": "team-3",
+   "stadiumId": "std-1",
+   "kickoffTime": "20:30",
+   "status": "Played",
+   "referee": "Mustafe Ahmed Rooble",
+   "homeScore": 2,
+   "awayScore": 0,
+   "matchNotes": "Clean sheet victory for Xawaadle Falcons.",
+   "day": -2,
+   "goalScorers": [
+    {
+     "playerName": "Abdikadir Muse",
+     "teamId": "team-2",
+     "minute": 29
+    },
+    {
+     "playerName": "Najiib Adan",
+     "teamId": "team-2",
+     "minute": 71
+    }
+   ],
+   "motm": {
+    "playerName": "Abdikadir Muse",
+    "teamId": "team-2",
+    "jerseyNumber": "9"
+   },
+   "stage": "Group Stage"
+  },
+  {
+   "id": "fix-5",
+   "competitionId": "comp-1",
+   "round": "Matchday 2",
+   "formatStage": "Group Stage",
+   "homeTeamId": "team-6",
+   "awayTeamId": "team-1",
+   "stadiumId": "std-1",
+   "kickoffTime": "21:15",
+   "status": "Played",
+   "referee": "Cumar Cabdi Warsame",
+   "homeScore": 1,
+   "awayScore": 2,
+   "matchNotes": "Late winner keeps Al-Hilal Crescent unbeaten at the top.",
+   "day": -1,
+   "goalScorers": [
+    {
+     "playerName": "Ismail Hirsi",
+     "teamId": "team-6",
+     "minute": 19
+    },
+    {
+     "playerName": "Yassin Omar",
+     "teamId": "team-1",
+     "minute": 62
+    },
+    {
+     "playerName": "Salman Jama",
+     "teamId": "team-1",
+     "minute": 88
+    }
+   ],
+   "motm": {
+    "playerName": "Salman Jama",
+    "teamId": "team-1",
+    "jerseyNumber": "11"
+   },
+   "stage": "Group Stage"
+  },
+  {
+   "id": "fix-6",
+   "competitionId": "comp-1",
+   "round": "Matchday 2",
+   "formatStage": "Group Stage",
+   "homeTeamId": "team-4",
+   "awayTeamId": "team-5",
+   "stadiumId": "std-1",
+   "kickoffTime": "17:00",
+   "status": "Played",
+   "referee": "Khaalid Xasan Cilmi",
+   "homeScore": 3,
+   "awayScore": 1,
+   "day": 0,
+   "goalScorers": [
+    {
+     "playerName": "Saacid Elmi",
+     "teamId": "team-4",
+     "minute": 11
+    },
+    {
+     "playerName": "Guuleed Geedi",
+     "teamId": "team-5",
+     "minute": 35
+    },
+    {
+     "playerName": "Saacid Elmi",
+     "teamId": "team-4",
+     "minute": 65
+    },
+    {
+     "playerName": "Mawliid Shire",
+     "teamId": "team-4",
+     "minute": 84
+    }
+   ],
+   "motm": {
+    "playerName": "Saacid Elmi",
+    "teamId": "team-4",
+    "jerseyNumber": "10"
+   },
+   "stage": "Group Stage"
+  },
+  {
+   "id": "fix-7",
+   "competitionId": "comp-1",
+   "round": "Matchday 3",
+   "formatStage": "Group Stage",
+   "homeTeamId": "team-1",
+   "awayTeamId": "team-3",
+   "stadiumId": "std-1",
+   "kickoffTime": "20:30",
+   "status": "Upcoming",
+   "referee": "Mustafe Ahmed Rooble",
+   "lineup": {
+    "homeFormation": "4-3-3",
+    "awayFormation": "4-2-3-1",
+    "homeStarters": [
+     "#1 Ahmed Ali",
+     "#2 Muse Warsame",
+     "#4 Abdi Farah",
+     "#5 Cabdi Noor",
+     "#3 Xasan Cilmi",
+     "#6 Ismail Omar",
+     "#8 Liban Jama",
+     "#10 Faysal Abdi",
+     "#7 Khalid Nur",
+     "#9 Yassin Omar",
+     "#11 Salman Jama"
+    ],
+    "awayStarters": [
+     "#1 Maxamed Xasan",
+     "#2 Yusuf Barre",
+     "#4 Siciid Duale",
+     "#5 Cumar Ali",
+     "#3 Daahir Cabdi",
+     "#6 Hamza Duale",
+     "#8 Kamaal Hassan",
+     "#10 Rashiid Muse",
+     "#7 Naasir Farah",
+     "#9 Axmed Shire",
+     "#11 Bile Egal"
+    ],
+    "homeSubstitutes": [
+     "#13 Hassan Nur",
+     "#14 Guuleed Geedi",
+     "#17 Mawliid Ali",
+     "#19 Sharmaarke Omar"
+    ],
+    "awaySubstitutes": [
+     "#12 Zakariye Nur",
+     "#15 Mustafe Warsame",
+     "#18 Ciise Adan"
+    ]
+   },
+   "day": 0,
+   "goalScorers": [],
+   "stage": "Group Stage"
+  },
+  {
+   "id": "fix-8",
+   "competitionId": "comp-1",
+   "round": "Matchday 3",
+   "formatStage": "Group Stage",
+   "homeTeamId": "team-2",
+   "awayTeamId": "team-6",
+   "stadiumId": "std-1",
+   "kickoffTime": "20:30",
+   "status": "Upcoming",
+   "referee": "Cumar Cabdi Warsame",
+   "lineup": {
+    "homeFormation": "4-4-2",
+    "awayFormation": "4-3-3",
+    "homeStarters": [
+     "#1 Nuh Farah",
+     "#2 Jamaal Adan",
+     "#4 Mahad Egal",
+     "#5 Cabdixakiin Ali",
+     "#3 Ciise Muse",
+     "#6 Suleiman Omar",
+     "#8 Maxamed Shire",
+     "#10 Cabdiraxmaan Nur",
+     "#7 Keyse Barre",
+     "#9 Abdikadir Muse",
+     "#11 Najiib Adan"
+    ],
+    "awayStarters": [
+     "#1 Cabdisalaan Hirsi",
+     "#2 Xamse Osman",
+     "#4 Saciid Geedi",
+     "#5 Aadan Rooble",
+     "#3 Farxaan Ali",
+     "#6 Maxamuud Cilmi",
+     "#8 Cabdirisaaq Nur",
+     "#10 Yaasiin Barre",
+     "#7 Abdirizak Barre",
+     "#9 Mustafe Omar",
+     "#11 Ismail Hirsi"
+    ]
+   },
+   "day": 1,
+   "goalScorers": [],
+   "stage": "Group Stage"
+  },
+  {
+   "id": "fix-9",
+   "competitionId": "comp-1",
+   "round": "Matchday 3",
+   "formatStage": "Group Stage",
+   "homeTeamId": "team-4",
+   "awayTeamId": "team-1",
+   "stadiumId": "std-1",
+   "kickoffTime": "21:00",
+   "status": "Scheduled",
+   "day": 2,
+   "goalScorers": [],
+   "stage": "Group Stage"
+  },
+  {
+   "id": "fix-10",
+   "competitionId": "comp-1",
+   "round": "Matchday 4",
+   "formatStage": "Group Stage",
+   "homeTeamId": "team-5",
+   "awayTeamId": "team-2",
+   "stadiumId": "std-1",
+   "kickoffTime": "20:30",
+   "status": "Scheduled",
+   "changeReason": "Rescheduled kickoff pending stadium floodlight inspection at Maxamed Mooge Stadium.",
+   "day": 3,
+   "goalScorers": [],
+   "stage": "Group Stage"
+  },
+  {
+   "id": "fix-11",
+   "competitionId": "comp-2",
+   "round": "Round 1",
+   "formatStage": "Round-Robin",
+   "homeTeamId": "team-9",
+   "awayTeamId": "team-10",
+   "stadiumId": "std-2",
+   "kickoffTime": "19:45",
+   "status": "Played",
+   "referee": "Khaalid Xasan Cilmi",
+   "homeScore": 2,
+   "awayScore": 2,
+   "day": -2,
+   "goalScorers": [
+    {
+     "playerName": "Axmed Nur",
+     "teamId": "team-9",
+     "minute": 17
+    },
+    {
+     "playerName": "Cabdi Mire",
+     "teamId": "team-10",
+     "minute": 49
+    },
+    {
+     "playerName": "Axmed Nur",
+     "teamId": "team-9",
+     "minute": 74
+    },
+    {
+     "playerName": "Faysal Mire",
+     "teamId": "team-10",
+     "minute": 90
+    }
+   ],
+   "motm": {
+    "playerName": "Axmed Nur",
+    "teamId": "team-9",
+    "jerseyNumber": "7"
+   },
+   "stage": "Round-Robin"
+  },
+  {
+   "id": "fix-12",
+   "competitionId": "comp-2",
+   "round": "Round 2",
+   "formatStage": "Round-Robin",
+   "homeTeamId": "team-10",
+   "awayTeamId": "team-9",
+   "stadiumId": "std-2",
+   "kickoffTime": "20:00",
+   "status": "Upcoming",
+   "day": 1,
+   "goalScorers": [],
+   "stage": "Round-Robin"
+  },
+  {
+   "id": "fix-13",
+   "competitionId": "comp-3",
+   "round": "Quarterfinal",
+   "formatStage": "Knockout",
+   "homeTeamId": "team-11",
+   "awayTeamId": "team-12",
+   "stadiumId": "std-3",
+   "kickoffTime": "20:30",
+   "status": "Scheduled",
+   "day": 2,
+   "goalScorers": [],
+   "stage": "Knockout"
+  },
+  {
+   "id": "fix-14",
+   "competitionId": "comp-4",
+   "round": "Matchday 1",
+   "formatStage": "Group Stage",
+   "homeTeamId": "team-13",
+   "awayTeamId": "team-14",
+   "stadiumId": "std-4",
+   "kickoffTime": "19:30",
+   "status": "Upcoming",
+   "day": 0,
+   "goalScorers": [],
+   "stage": "Group Stage"
+  }
+ ],
+ "cards": [
+  {
+   "competitionId": "comp-1",
+   "playerName": "Abdikadir Muse",
+   "jerseyNumber": "9",
+   "teamId": "team-2",
+   "matchId": "fix-1",
+   "cardType": "Yellow",
+   "minute": 61,
+   "reason": "Late challenge on halfway line"
+  },
+  {
+   "competitionId": "comp-1",
+   "playerName": "Guuleed Geedi",
+   "jerseyNumber": "4",
+   "teamId": "team-5",
+   "matchId": "fix-3",
+   "cardType": "Red",
+   "minute": 74,
+   "reason": "Denial of an obvious goal-scoring opportunity"
+  },
+  {
+   "competitionId": "comp-1",
+   "playerName": "Salman Jama",
+   "jerseyNumber": "11",
+   "teamId": "team-1",
+   "matchId": "fix-5",
+   "cardType": "Yellow",
+   "minute": 44,
+   "reason": "Unsporting conduct / dissent"
+  },
+  {
+   "competitionId": "comp-1",
+   "playerName": "Hamza Duale",
+   "jerseyNumber": "8",
+   "teamId": "team-3",
+   "matchId": "fix-4",
+   "cardType": "Yellow",
+   "minute": 68,
+   "reason": "Reckless tackle"
+  },
+  {
+   "competitionId": "comp-1",
+   "playerName": "Mawliid Shire",
+   "jerseyNumber": "14",
+   "teamId": "team-4",
+   "matchId": "fix-6",
+   "cardType": "Yellow",
+   "minute": 53,
+   "reason": "Time wasting"
+  },
+  {
+   "competitionId": "comp-1",
+   "playerName": "Abdirizak Barre",
+   "jerseyNumber": "7",
+   "teamId": "team-6",
+   "matchId": "fix-5",
+   "cardType": "Red",
+   "minute": 89,
+   "reason": "Second cautionable offence"
+  }
+ ],
+ "suspensionRules": {
+  "yellowCardThreshold": 3,
+  "yellowAccumulationBanMatches": 1,
+  "directRedBanMatches": 2,
+  "notes": "Accumulating 3 yellow cards across the group stage triggers an automatic 1-match suspension. Direct red cards carry a minimum 2-match suspension subject to League Committee review."
+ },
+ "announcements": [
+  {
+   "competitionId": "comp-1",
+   "title": "Fixture Change Notice: Maxamed Mooge Rovers vs Xawaadle Falcons Rescheduled",
+   "category": "Fixture Change",
+   "content": "Matchday 4 fixture between Maxamed Mooge Rovers and Xawaadle Falcons has been scheduled for a revised slot while Maxamed Mooge Stadium completes lighting inspection.",
+   "status": "Published",
+   "day": -1
+  },
+  {
+   "competitionId": "comp-1",
+   "title": "Matchday 3 Floodlight Arrival & Kit Guidelines",
+   "category": "Matchday",
+   "content": "All participating clubs must arrive at Maxamed Mooge Stadium at least 60 minutes before kickoff. Team captains and head coaches must present the approved squad count sheet to the fourth official.",
+   "status": "Published",
+   "day": -2
+  },
+  {
+   "competitionId": "comp-1",
+   "title": "HargeisaScore 2027 Disciplinary & Tie-Breaker Regulations",
+   "category": "League Regulations",
+   "content": "League standings are ranked by Total Points (Win 3, Draw 1, Loss 0), followed by Goal Difference and Goals Scored. Players receiving 3 cumulative yellow cards serve an automatic 1-match suspension.",
+   "status": "Published",
+   "day": -14
+  },
+  {
+   "competitionId": "comp-3",
+   "title": "Dhalinta Stadium Knockout Registration Open for 2027 Season",
+   "category": "Registration Deadline",
+   "content": "District clubs intending to compete at Dhalinta Stadium in HargeisaScore 2027 must submit team registration and total player counts before kickoff.",
+   "status": "Published",
+   "day": -3
+  },
+  {
+   "competitionId": "comp-2",
+   "title": "Xawaadle Stadium Round-Robin Matchday Schedule Confirmed",
+   "category": "Matchday",
+   "content": "Supporters and visiting clubs at Xawaadle Stadium are reminded that gates open 90 minutes prior to evening kickoff under HargeisaScore 2027 regulations.",
+   "status": "Published",
+   "day": -2
+  },
+  {
+   "competitionId": "comp-4",
+   "title": "Guryo-Samo Stadium Opening Matchday Notice",
+   "category": "Competition Opening",
+   "content": "Guryo-Samo Stadium officially opens its HargeisaScore 2027 campaign today. Participating clubs must check in at the south technical gate before kickoff.",
+   "status": "Published",
+   "day": -1
+  }
+ ]
+}
