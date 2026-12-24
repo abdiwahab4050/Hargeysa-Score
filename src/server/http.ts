@@ -8,7 +8,7 @@ import { AppError } from './errors';
 
 const MAX_BODY_BYTES = 200_000;
 
-type Context = { params: Promise<Record<string, string>> };
+type Context = { params: Promise<Record<string, string> | undefined> };
 
 /** Blocks cross-site requests: a browser always sends Origin with a state-changing fetch. */
 export function assertSameOrigin(request: NextRequest) {
@@ -80,7 +80,7 @@ export function staffRoute<S extends z.ZodType>(
       if (options.role && staff.user.role !== options.role) {
         throw new AppError(403, 'Your account is not allowed to do this.');
       }
-      const id = (await context.params).id ?? '';
+      const id = (await context.params)?.id ?? '';
       if (id && !/^[0-9a-f-]{36}$/i.test(id)) throw new AppError(404, 'Not found.');
       const body = (options.body ? await readJson(request, options.body) : undefined) as z.output<S>;
       return NextResponse.json((await handler({ staff, body, id, request })) ?? { ok: true });
