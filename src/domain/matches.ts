@@ -8,3 +8,11 @@ export function formatScore(match: Fixture): string {
 
 /** Matches still to be played, without those that are off. */
 export const isAhead = (match: Fixture) => ['Scheduled', 'Upcoming', 'Live'].includes(match.status);
+
+export const involves = (match: Fixture, teamId: string) => match.homeTeamId === teamId || match.awayTeamId === teamId;
+
+export const opponentId = (match: Fixture, teamId: string) =>
+  match.homeTeamId === teamId ? match.awayTeamId : match.homeTeamId;
+
+export const hasLineup = (match: Fixture) =>
+  Boolean(match.lineup && (match.lineup.homeStarters.length > 0 || match.lineup.awayStarters.length > 0));

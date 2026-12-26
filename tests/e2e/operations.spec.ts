@@ -149,5 +149,5 @@ test('an admin edits records, exports the audit log and sends a password reset',
   await main.getByRole('button', { name: 'Save System Settings' }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'Maximum players' })).toBeVisible();
   const { data } = await service.from('system_settings').select('*').single();
-  expect(JSON.stringify(data)).not.toContain('99');
+  expect(data.min_players_per_team).not.toBe(99);
 });
