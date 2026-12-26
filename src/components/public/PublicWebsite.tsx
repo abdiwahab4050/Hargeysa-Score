@@ -21,12 +21,13 @@ import {
   X,
 } from 'lucide-react';
 import { getMatchDayMeta, groupFixturesByDay } from '@/domain/dates';
-import { formatScore, isAhead } from '@/domain/matches';
-import { formatSquadEntry } from '@/domain/squad';
+import { formatScore, hasLineup, involves, isAhead } from '@/domain/matches';
 import { calculateStandings, DIVISIONS, getTopScorers, groupNames } from '@/domain/standings';
 import type { Announcement, Division, Fixture, PublicSnapshot, Team } from '@/types/league';
 import { BarChart } from '@/components/shared/BarChart';
 import { EmptyState, FootballIcon, Modal, StatusBadge, TeamCrest } from '@/components/shared/ui';
+import { HeadToHead, MatchLineups, TeamLink } from './MatchParts';
+import { TeamPage } from './TeamPage';
 
 type PublicPage =
   | 'home'
@@ -56,8 +57,11 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
   const params = useSearchParams();
 
   // The address holds the page, league and division, so links and the Back button work.
-  const page = PUBLIC_NAV.find((item) => `/${item.id}` === pathname)?.id ?? 'home';
-  const league = competitions.find((c) => c.id === params.get('league'));
+  // A team's own page is /teams/<id>, and belongs to the league the team plays in.
+  const teamId = pathname.match(/^\/teams\/([^/]+)$/)?.[1];
+  const viewedTeam = teams.find((t) => t.id === teamId);
+  const page = teamId ? 'teams' : PUBLIC_NAV.find((item) => `/${item.id}` === pathname)?.id ?? 'home';
+  const league = competitions.find((c) => c.id === (viewedTeam?.competitionId ?? params.get('league')));
   const hasSelectedLeague = Boolean(league) || page !== 'home';
   // Without a choice, show the running league with the most matches.
   const busiest = useMemo(() => {
@@ -82,6 +86,13 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
   const goTo = (next: Parameters<typeof address>[0], scroll = true) => {
     window.history.pushState(null, '', address(next));
     if (scroll) window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  const teamAddress = (team: Team, match?: Fixture) =>
+    `/teams/${team.id}${match ? `?match=${match.id}` : ''}`;
+  const openTeam = (team: Team, match?: Fixture) => {
+    setSelectedMatch(null);
+    window.history.pushState(null, '', teamAddress(team, match));
+    window.scrollTo({ top: 0 });
   };
   const setSelectedDivision = (division: 'all' | Division) =>
     goTo({ division, ...(hasSelectedLeague ? {} : { league: null }) }, false);
@@ -109,7 +120,6 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
   const [announcementCategory, setAnnouncementCategory] = useState('all');
 
   // Detail modals
-  const [selectedTeam, setSelectedTeam] = useState<Team | null>(null);
   const [selectedMatch, setSelectedMatch] = useState<Fixture | null>(null);
   const [selectedAnnouncement, setSelectedAnnouncement] =
     useState<Announcement | null>(null);
@@ -232,11 +242,9 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
     const dayMeta = getMatchDayMeta(match.date);
 
     return (
-      <button
+      <div
         key={match.id}
-        type="button"
-        onClick={() => setSelectedMatch(match)}
-        className="w-full text-left bg-white border border-[#DCE3EB] rounded-lg p-4 hover:border-[#0F5132] transition-colors focus-visible:outline-2 focus-visible:outline-[#0F5132]"
+        className="relative w-full text-left bg-white border border-[#DCE3EB] rounded-lg p-4 hover:border-[#0F5132] transition-colors"
       >
         <div className="flex items-center justify-between gap-2 text-xs text-[#475569]">
           <span className="truncate">
@@ -246,17 +254,13 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
         </div>
 
         <div className="mt-3.5 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            {home && (
-              <TeamCrest
-                team={home}
-                size="sm"
-              />
-            )}
-            <span className="text-sm font-display font-semibold text-[#0B192C]">
-              {home?.name || 'Home Club'}
-            </span>
-          </div>
+          <TeamLink
+            team={home}
+            fallback="Home Club"
+            side="home"
+            href={(t) => teamAddress(t, match)}
+            onOpen={(t) => openTeam(t, match)}
+          />
 
           <div className="px-2.5 py-1 rounded bg-[#F6F8FA] border border-[#DCE3EB] font-mono-num text-sm font-bold text-[#0B192C] whitespace-nowrap">
             {isPlayed
@@ -264,17 +268,13 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
               : 'vs'}
           </div>
 
-          <div className="flex items-center justify-end gap-2.5 min-w-0">
-            <span className="text-sm font-display font-semibold text-[#0B192C] text-right">
-              {away?.name || 'Away Club'}
-            </span>
-            {away && (
-              <TeamCrest
-                team={away}
-                size="sm"
-              />
-            )}
-          </div>
+          <TeamLink
+            team={away}
+            fallback="Away Club"
+            side="away"
+            href={(t) => teamAddress(t, match)}
+            onOpen={(t) => openTeam(t, match)}
+          />
         </div>
 
         <div className="mt-3 pt-2.5 border-t border-[#EDF2F7] flex items-center justify-between gap-2 text-xs text-[#475569]">
@@ -283,17 +283,21 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
             <span className="truncate">{stadium?.name || 'District Stadium'}</span>
           </span>
           <div className="flex items-center gap-2 shrink-0">
-            {match.lineup &&
-              (match.lineup.homeStarters.length > 0 ||
-                match.lineup.awayStarters.length > 0) && (
+            {hasLineup(match) && (
                 <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#E8F5EE] text-[#0F5132] border border-[#B7DFC8] text-[10px] font-semibold">
                   <Users className="w-3 h-3" />
                   Lineups
                 </span>
               )}
-            <span className="text-[#0F5132] font-medium whitespace-nowrap">
+            {/* Covers the whole card, below the two team links. */}
+            <button
+              type="button"
+              onClick={() => setSelectedMatch(match)}
+              aria-label={`Details: ${home?.name || 'Home Club'} vs ${away?.name || 'Away Club'}`}
+              className="text-[#0F5132] font-medium whitespace-nowrap after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-[#0F5132]"
+            >
               Details
-            </span>
+            </button>
           </div>
         </div>
 
@@ -344,7 +348,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
             Notice: {match.changeReason}
           </p>
         )}
-      </button>
+      </div>
     );
   };
 
@@ -816,7 +820,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
                       <button
                         key={row.team.id}
                         type="button"
-                        onClick={() => setSelectedTeam(row.team)}
+                        onClick={() => openTeam(row.team)}
                         className="w-full text-left bg-white border border-[#DCE3EB] rounded-lg p-3.5 flex items-center justify-between gap-3 hover:border-[#0F5132]"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
@@ -867,7 +871,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
                           {standings.map((row) => (
                             <tr
                               key={row.team.id}
-                              onClick={() => setSelectedTeam(row.team)}
+                              onClick={() => openTeam(row.team)}
                               className="hover:bg-[#F8FAFC] cursor-pointer transition-colors"
                             >
                               <td className="py-2.5 px-3 font-mono-num text-xs font-bold text-[#0B192C]">
@@ -1019,7 +1023,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
                       <button
                         key={team.id}
                         type="button"
-                        onClick={() => setSelectedTeam(team)}
+                        onClick={() => openTeam(team)}
                         className="text-left bg-white border border-[#DCE3EB] rounded-lg p-4 hover:border-[#0F5132] transition-colors flex items-center gap-4"
                       >
                         <TeamCrest
@@ -1047,7 +1051,19 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
         )}
 
         {/* TEAMS PAGE */}
-        {page === 'teams' && (
+        {viewedTeam && (
+          <TeamPage
+            key={`${viewedTeam.id} ${params.get('match')}`}
+            team={viewedTeam}
+            match={fixtures.find((f) => f.id === params.get('match') && involves(f, viewedTeam.id))}
+            data={data}
+            renderMatch={renderMatchCard}
+            onOpenMatch={setSelectedMatch}
+            onAllTeams={() => navigate('teams')}
+          />
+        )}
+
+        {page === 'teams' && !viewedTeam && (
           <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
@@ -1134,7 +1150,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
                       <button
                         key={team.id}
                         type="button"
-                        onClick={() => setSelectedTeam(team)}
+                        onClick={() => openTeam(team)}
                         className="text-left bg-white border border-[#DCE3EB] rounded-lg p-5 hover:border-[#0F5132] transition-colors space-y-4"
                       >
                         <div className="flex items-center gap-3.5">
@@ -1376,33 +1392,25 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
                             </div>
 
                             <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-                              <div className="flex items-center gap-2.5 min-w-0">
-                                {home && (
-                                  <TeamCrest
-                                    team={home}
-                                    size="sm"
-                                  />
-                                )}
-                                <span className="font-display font-bold text-sm text-[#0B192C]">
-                                  {home?.name}
-                                </span>
-                              </div>
+                              <TeamLink
+                                team={home}
+                                fallback="Home Club"
+                                side="home"
+                                href={(t) => teamAddress(t, match)}
+                                onOpen={(t) => openTeam(t, match)}
+                              />
 
                               <div className="px-3 py-1.5 rounded bg-[#0B192C] text-white font-mono-num font-bold text-base">
                                 {formatScore(match)}
                               </div>
 
-                              <div className="flex items-center justify-end gap-2.5 min-w-0">
-                                <span className="font-display font-bold text-sm text-[#0B192C] text-right">
-                                  {away?.name}
-                                </span>
-                                {away && (
-                                  <TeamCrest
-                                    team={away}
-                                    size="sm"
-                                  />
-                                )}
-                              </div>
+                              <TeamLink
+                                team={away}
+                                fallback="Away Club"
+                                side="away"
+                                href={(t) => teamAddress(t, match)}
+                                onOpen={(t) => openTeam(t, match)}
+                              />
                             </div>
 
                             {(() => {
@@ -1606,7 +1614,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
                 <button
                   key={row.team.id}
                   type="button"
-                  onClick={() => setSelectedTeam(row.team)}
+                  onClick={() => openTeam(row.team)}
                   className="w-full text-left bg-white border border-[#DCE3EB] rounded-lg p-4 space-y-3 hover:border-[#0F5132]"
                 >
                   <div className="flex items-center justify-between gap-3">
@@ -1685,7 +1693,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
                     {standings.map((row) => (
                       <tr
                         key={row.team.id}
-                        onClick={() => setSelectedTeam(row.team)}
+                        onClick={() => openTeam(row.team)}
                         className="hover:bg-[#F8FAFC] cursor-pointer"
                       >
                         <td className="py-3 px-4 font-mono-num font-bold text-[#0B192C]">
@@ -1703,7 +1711,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
                                   type="button"
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    setSelectedTeam(row.team);
+                                    openTeam(row.team);
                                   }}
                                   className="font-semibold text-[#0B192C] text-left hover:underline"
                                 >
@@ -2045,172 +2053,10 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
         </div>
       </footer>
 
-      {/* Team Detail Modal (Notice: totalPlayers count only — zero individual player lists) */}
-      <Modal
-        open={!!selectedTeam}
-        onClose={() => setSelectedTeam(null)}
-        title={selectedTeam?.name || 'Team Details'}
-        subtitle={
-          selectedTeam
-            ? `${getDistrict(selectedTeam.districtId)?.name || ''} · Official Club Summary`
-            : undefined
-        }
-      >
-        {selectedTeam && (
-          <div className="space-y-5">
-            <div className="flex items-center gap-4">
-              <TeamCrest
-                team={selectedTeam}
-                size="lg"
-              />
-              <div>
-                <h3 className="text-lg font-display font-bold text-[#0B192C]">
-                  {selectedTeam.name}
-                </h3>
-                <p className="text-xs text-[#475569] mt-0.5">
-                  Club Code: {selectedTeam.shortCode} · Registered {selectedTeam.registrationDate}
-                </p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4 pt-4 border-t border-[#DCE3EB] text-sm">
-              <div>
-                <p className="text-xs text-[#5B6B80]">Head Coach</p>
-                <p className="font-semibold text-[#0B192C] mt-0.5">
-                  {selectedTeam.headCoachName}
-                </p>
-              </div>
-              <div>
-                <p className="text-xs text-[#5B6B80]">Total Registered Players</p>
-                <p className="font-mono-num font-bold text-[#0F5132] mt-0.5 flex items-center gap-1.5">
-                  <Users className="w-4 h-4" />
-                  {selectedTeam.totalPlayers} Players
-                </p>
-              </div>
-              {selectedTeam.assistantCoachName && (
-                <div>
-                  <p className="text-xs text-[#5B6B80]">Assistant Coach</p>
-                  <p className="font-medium text-[#0B192C] mt-0.5">
-                    {selectedTeam.assistantCoachName}
-                  </p>
-                </div>
-              )}
-              <div>
-                <p className="text-xs text-[#5B6B80]">Division</p>
-                <p className="font-semibold text-[#0F5132] mt-0.5">
-                  {selectedTeam.division}
-                </p>
-              </div>
-              <div>
-                <p className="text-xs text-[#5B6B80]">District</p>
-                <p className="font-medium text-[#0B192C] mt-0.5">
-                  {getDistrict(selectedTeam.districtId)?.name}
-                </p>
-              </div>
-            </div>
-
-            {selectedTeam.squadNumbers && (
-              <div className="pt-4 border-t border-[#DCE3EB] space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-semibold text-[#475569]">
-                    Squad by Position
-                  </h4>
-                  <span className="text-[11px] font-mono-num font-bold text-[#0F5132]">
-                    Total: {selectedTeam.totalPlayers}
-                  </span>
-                </div>
-                <div className="grid grid-cols-2 gap-2.5 text-xs">
-                  {[
-                    {
-                      label: 'Goalkeepers',
-                      entries: selectedTeam.squadNumbers.goalkeepers,
-                      style: 'bg-[#FEF3C7] text-[#92400E] border-[#FDE68A]',
-                    },
-                    {
-                      label: 'Defenders',
-                      entries: selectedTeam.squadNumbers.defenders,
-                      style: 'bg-[#DBEAFE] text-[#1E40AF] border-[#BFDBFE]',
-                    },
-                    {
-                      label: 'Midfielders',
-                      entries: selectedTeam.squadNumbers.midfielders,
-                      style: 'bg-[#E8F5EE] text-[#0F5132] border-[#B7DFC8]',
-                    },
-                    {
-                      label: 'Attackers',
-                      entries: selectedTeam.squadNumbers.attackers,
-                      style: 'bg-[#FEE2E2] text-[#991B1B] border-[#FCA5A5]',
-                    },
-                  ].map((group) => (
-                    <div
-                      key={group.label}
-                      className="rounded-lg border border-[#DCE3EB] bg-[#F8FAFC] p-2.5 space-y-1.5"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-semibold text-[#0B192C]">{group.label}</span>
-                        <span className="font-mono-num text-[11px] text-[#5B6B80]">
-                          {group.entries.length}
-                        </span>
-                      </div>
-                      <div className="flex flex-wrap gap-1">
-                        {group.entries.length > 0 ? (
-                          group.entries.map((entry) => (
-                            <span
-                              key={`${group.label}-${entry}`}
-                              className={`px-1.5 py-0.5 rounded border text-[10px] font-semibold ${group.style}`}
-                            >
-                              {formatSquadEntry(entry)}
-                            </span>
-                          ))
-                        ) : (
-                          <span className="text-[10px] text-[#94A3B8]">None listed</span>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <div className="pt-4 border-t border-[#DCE3EB]">
-              <h4 className="text-xs font-semibold text-[#475569] mb-2.5">
-                Club Matches
-              </h4>
-              <div className="space-y-2">
-                {fixtures
-                  .filter(
-                    (f) =>
-                      f.homeTeamId === selectedTeam.id ||
-                      f.awayTeamId === selectedTeam.id
-                  )
-                  .slice(0, 4)
-                  .map((m) => {
-                    const h = getTeam(m.homeTeamId);
-                    const a = getTeam(m.awayTeamId);
-                    return (
-                      <div
-                        key={m.id}
-                        className="flex items-center justify-between gap-2 text-xs py-2 px-3 bg-[#F6F8FA] rounded-md"
-                      >
-                        <span className="truncate font-medium text-[#0B192C]">
-                          {h?.name} vs {a?.name}
-                        </span>
-                        <span className="font-mono-num text-[#475569] shrink-0">
-                          {m.status === 'Played'
-                            ? formatScore(m)
-                            : `${m.date} ${m.kickoffTime}`}
-                        </span>
-                      </div>
-                    );
-                  })}
-              </div>
-            </div>
-          </div>
-        )}
-      </Modal>
-
       {/* Match Detail Modal */}
       <Modal
+        // A new match opened from the head-to-head list starts at the top again.
+        key={selectedMatch?.id}
         open={!!selectedMatch}
         onClose={() => setSelectedMatch(null)}
         title={
@@ -2228,18 +2074,15 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
       >
         {selectedMatch && (
           <div className="space-y-5">
-            <div className="flex items-center justify-between gap-4 bg-[#F6F8FA] border border-[#DCE3EB] rounded-lg p-4">
-              <div className="flex items-center gap-2.5 min-w-0">
-                {getTeam(selectedMatch.homeTeamId) && (
-                  <TeamCrest
-                    team={getTeam(selectedMatch.homeTeamId)!}
-                    size="md"
-                  />
-                )}
-                <span className="font-display font-bold text-sm text-[#0B192C]">
-                  {getTeam(selectedMatch.homeTeamId)?.name}
-                </span>
-              </div>
+            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 sm:gap-4 bg-[#F6F8FA] border border-[#DCE3EB] rounded-lg p-4">
+              <TeamLink
+                team={getTeam(selectedMatch.homeTeamId)}
+                fallback="Home Club"
+                side="home"
+                size="md"
+                href={(t) => teamAddress(t, selectedMatch)}
+                onOpen={(t) => openTeam(t, selectedMatch)}
+              />
 
               <div className="text-center shrink-0">
                 <p className="font-mono-num text-2xl font-bold text-[#0B192C]">
@@ -2252,17 +2095,14 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2.5 min-w-0">
-                <span className="font-display font-bold text-sm text-[#0B192C] text-right">
-                  {getTeam(selectedMatch.awayTeamId)?.name}
-                </span>
-                {getTeam(selectedMatch.awayTeamId) && (
-                  <TeamCrest
-                    team={getTeam(selectedMatch.awayTeamId)!}
-                    size="md"
-                  />
-                )}
-              </div>
+              <TeamLink
+                team={getTeam(selectedMatch.awayTeamId)}
+                fallback="Away Club"
+                side="away"
+                size="md"
+                href={(t) => teamAddress(t, selectedMatch)}
+                onOpen={(t) => openTeam(t, selectedMatch)}
+              />
             </div>
 
             <div className="grid grid-cols-2 gap-3 text-xs text-[#475569]">
@@ -2290,79 +2130,13 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
               </div>
             )}
 
-            {selectedMatch.lineup &&
-              (selectedMatch.lineup.homeStarters.length > 0 ||
-                selectedMatch.lineup.awayStarters.length > 0) && (
-                <div className="pt-3 border-t border-[#DCE3EB] space-y-2.5">
-                  <h4 className="text-xs font-semibold text-[#0B192C] flex items-center gap-1.5">
-                    <Users className="w-3.5 h-3.5 text-[#0F5132]" />
-                    Starting Lineups
-                  </h4>
-                  <div className="grid sm:grid-cols-2 gap-3 text-xs">
-                    {[
-                      {
-                        teamName: getTeam(selectedMatch.homeTeamId)?.name || 'Home',
-                        formation: selectedMatch.lineup.homeFormation,
-                        starters: selectedMatch.lineup.homeStarters,
-                        subs: selectedMatch.lineup.homeSubstitutes,
-                      },
-                      {
-                        teamName: getTeam(selectedMatch.awayTeamId)?.name || 'Away',
-                        formation: selectedMatch.lineup.awayFormation,
-                        starters: selectedMatch.lineup.awayStarters,
-                        subs: selectedMatch.lineup.awaySubstitutes,
-                      },
-                    ].map((side) => (
-                      <div
-                        key={side.teamName}
-                        className="rounded-lg border border-[#DCE3EB] bg-[#F8FAFC] p-3 space-y-2"
-                      >
-                        <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[#DCE3EB]">
-                          <span className="font-semibold text-[#0B192C] truncate">
-                            {side.teamName}
-                          </span>
-                          {side.formation && (
-                            <span className="px-1.5 py-0.5 rounded bg-[#0B192C] text-white font-mono-num text-[10px] font-bold shrink-0">
-                              {side.formation}
-                            </span>
-                          )}
-                        </div>
-                        {side.starters.length > 0 ? (
-                          <ul className="space-y-1">
-                            {side.starters.map((player, idx) => (
-                              <li
-                                key={`${side.teamName}-s-${idx}`}
-                                className="text-[#334155] font-medium"
-                              >
-                                {formatSquadEntry(player)}
-                              </li>
-                            ))}
-                          </ul>
-                        ) : (
-                          <p className="text-[11px] text-[#94A3B8]">Not announced yet</p>
-                        )}
-                        {side.subs && side.subs.length > 0 && (
-                          <div className="pt-2 border-t border-[#EDF2F7] space-y-1">
-                            <p className="text-[10px] font-semibold uppercase tracking-wide text-[#5B6B80]">
-                              Substitutes
-                            </p>
-                            <div className="flex flex-wrap gap-1">
-                              {side.subs.map((sub, idx) => (
-                                <span
-                                  key={`${side.teamName}-sub-${idx}`}
-                                  className="px-1.5 py-0.5 rounded bg-white border border-[#DCE3EB] text-[10px] text-[#475569]"
-                                >
-                                  {formatSquadEntry(sub)}
-                                </span>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
+            <div className="pt-3 border-t border-[#DCE3EB] space-y-2.5">
+              <h3 className="text-xs font-semibold text-[#0B192C] flex items-center gap-1.5">
+                <Users className="w-3.5 h-3.5 text-[#0F5132]" />
+                Line-ups
+              </h3>
+              <MatchLineups match={selectedMatch} getTeam={getTeam} />
+            </div>
 
             {selectedMatch.goalScorers.length > 0 && (
               <div className="pt-3 border-t border-[#DCE3EB]">
@@ -2395,7 +2169,7 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
             )}
 
             {(() => {
-              const matchCards = compDisciplinary
+              const matchCards = disciplinary
                 .filter((d) => d.matchId === selectedMatch.id)
                 .sort((a, b) => a.minute - b.minute);
               if (matchCards.length === 0) return null;
@@ -2497,6 +2271,18 @@ export const PublicWebsite: React.FC<{ data: PublicSnapshot }> = ({ data }) => {
                 </div>
               </div>
             )}
+
+            {(() => {
+              const home = getTeam(selectedMatch.homeTeamId);
+              const away = getTeam(selectedMatch.awayTeamId);
+              if (!home || !away) return null;
+              return (
+                <div className="pt-3 border-t border-[#DCE3EB] space-y-2.5">
+                  <h3 className="text-xs font-semibold text-[#0B192C]">Head to Head</h3>
+                  <HeadToHead club={home} opponent={away} data={data} onOpenMatch={setSelectedMatch} />
+                </div>
+              );
+            })()}
 
             {selectedMatch.matchNotes && (
               <div className="pt-3 border-t border-[#DCE3EB] text-xs text-[#475569]">
